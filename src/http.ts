@@ -1,0 +1,79 @@
+import { services, type Service } from './sync'
+export const base = { spotify: 'https://api.spotify.com', apple: 'https://api.music.apple.com' }
+export type Requester = (
+  path: string,
+  init?: { method?: 'POST' | 'PUT'; body?: unknown; signal?: AbortSignal },
+) => Promise<any>
+export function requester(service: Service, headers: () => Promise<Record<string, string>>): Requester {
+  return async (path, { method, body, signal } = {}) => {
+    const url = new URL(path, base[service])
+    if (url.origin !== base[service] || !url.pathname.startsWith('/v1/'))
+      throw Error('Unexpected music API address.')
+    for (let attempt = 0; ; attempt++) {
+      signal?.throwIfAborted()
+      const credentials = await headers()
+      const timeout = AbortSignal.timeout(35000)
+      const response = await fetch(url, {
+        method: method || 'GET',
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { ...credentials, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        redirect: 'error',
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      })
+      if (response.ok) {
+        const raw = await response.text()
+        return raw.trim() ? JSON.parse(raw) : {}
+      }
+      const name = services[service]
+      if (response.status === 429) {
+        const delay = Number(response.headers.get('Retry-After') || 3)
+        const details = await response.text()
+        if (details.includes('QUOTA_EXCEEDED'))
+          throw Error(name + ' quota reached. Try a smaller selection after it resets.')
+        if (attempt || delay > 30 || !Number.isFinite(delay) || method)
+          throw Error(name + ' rate limit reached. Wait and scan again.')
+        await new Promise<void>((resolve, reject) => {
+          const cancel = () => {
+            clearTimeout(timer)
+            reject(signal?.reason)
+          }
+          const timer = setTimeout(
+            () => {
+              signal?.removeEventListener('abort', cancel)
+              resolve()
+            },
+            Math.max(1, delay) * 1000,
+          )
+          signal?.addEventListener('abort', cancel, { once: true })
+        })
+        continue
+      }
+      if ([401, 403].includes(response.status))
+        throw Error(name + ' denied access. Check your subscription and reconnect in Accounts.')
+      throw Error(
+        name + ' could not complete this request (HTTP ' + response.status + '). Scan again before retrying.',
+      )
+    }
+  }
+}
+export async function pages(api: Requester, path: string, key: 'items' | 'data', signal?: AbortSignal) {
+  const result: any[] = [],
+    visited = new Set<string>()
+  while (path) {
+    if (visited.has(path)) throw Error('The provider returned a repeated page. Please scan again.')
+    visited.add(path)
+    const page = await api(path, { signal })
+    if (!Array.isArray(page[key]))
+      throw Error('Incomplete library response. Scan again before making changes.')
+    result.push(...page[key])
+    path = page.next
+  }
+  return result
+}
+export function chunks<T>(items: T[], size: number) {
+  const result: T[][] = []
+  for (let i = 0; i < items.length; i += size) result.push(items.slice(i, i + size))
+  return result
+}

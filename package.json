@@ -1,0 +1,41 @@
+{
+  "name": "twinspin-local",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node runtime/cli.js",
+    "dev": "npm run build && npm start",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build && vite build --ssr server/cli.ts --outDir runtime",
+    "verify": "npm test && npm run build && node scripts/smoke.mjs",
+    "package": "node scripts/package.mjs",
+    "apple-token": "node scripts/apple-token.mjs",
+    "pair": "node runtime/cli.js pair",
+    "service:install": "node runtime/cli.js install",
+    "service:remove": "node runtime/cli.js remove"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.5",
+    "lucide-react": "^0.540.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tsx": "^4.20.5",
+    "typescript": "~5.9.2",
+    "vite": "^6.4.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raghav2005/twinspin-local.git"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

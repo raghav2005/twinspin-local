@@ -1,0 +1,168 @@
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { join, extname } from 'node:path'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { version } from '../package.json'
+import { appleCredential, exchange } from './providers'
+import type { Engine } from './engine'
+import type { Vault } from './vault'
+import type { Status } from '../src/contracts'
+
+const mime: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+}
+const maxBytes = 4 * 1024 * 1024
+async function body(req: IncomingMessage) {
+  let size = 0
+  const chunks: Buffer[] = []
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > maxBytes) throw Error('Request is too large.')
+    chunks.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+export function handler(engine: Engine, vault: Vault, root: string, origin: string, localOrigin = origin) {
+  const host = new URL(origin).host
+  const mobile = origin !== localOrigin
+  let failures = 0,
+    windowEnd = 0
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    const respond = (status: number, value: unknown) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify(value, (key, v) => (key === 'fingerprint' ? undefined : v)))
+    }
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('X-Frame-Options', 'DENY')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader(
+      'Content-Security-Policy',
+      "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' https://js-cdn.music.apple.com",
+    )
+    if (req.headers.host !== host) return respond(403, { error: 'Unexpected host.' })
+    const path = (req.url || '/').split('?')[0]
+    if (!path.startsWith('/api/')) {
+      if (
+        !['GET', 'HEAD'].includes(req.method || '') ||
+        !/^\/(?:[a-zA-Z0-9_.-]+|assets\/[a-zA-Z0-9_.-]+)?$/.test(path)
+      )
+        return respond(404, {})
+      const file = join(root, path === '/' ? 'index.html' : path.slice(1))
+      const type = mime[extname(file)]
+      if (!type || !existsSync(file) || !statSync(file).isFile()) return respond(404, {})
+      res.writeHead(200, { 'Content-Type': type })
+      if (req.method === 'HEAD') {
+        res.end()
+        return
+      }
+      createReadStream(file)
+        .on('error', () => res.destroy())
+        .pipe(res)
+      return
+    }
+    if (
+      req.method !== 'POST' ||
+      req.headers.origin !== origin ||
+      req.headers['content-type'] !== 'application/json'
+    )
+      return respond(403, { error: 'The local app requires a same-origin JSON request.' })
+    try {
+      const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1] || ''
+      if (path === '/api/pair') {
+        if (Date.now() > windowEnd) {
+          failures = 0
+          windowEnd = Date.now() + 60000
+        }
+        if (failures >= 8) return respond(429, { error: 'Wait one minute before trying another code.' })
+        failures++
+        const key = vault.pair((await body(req)).code)
+        failures = 0
+        return respond(200, { token: key })
+      }
+      if (!vault.valid(token)) return respond(401, { error: 'Pair this browser with the local service.' })
+      const input = await body(req)
+      if (!input || typeof input !== 'object') return respond(400, { error: 'Invalid request.' })
+      const { state } = vault
+      if (mobile && ['/api/spotify', '/api/apple', '/api/disconnect', '/api/revoke'].includes(path))
+        return respond(403, { error: 'Manage provider accounts on the host computer.' })
+      switch (path) {
+        case '/api/status':
+          break
+        case '/api/signout':
+          vault.signOut(token)
+          return respond(200, {})
+        case '/api/revoke':
+          vault.signOut(token, true)
+          return respond(200, {})
+        case '/api/spotify':
+          await engine.account(async () => {
+            if (typeof input.code !== 'string' || !input.code || !/^[0-9a-f]{64}$/.test(input.verifier))
+              throw Error('Invalid Spotify authorization code.')
+            state.credentials.spotify = await exchange(input.client, {
+              grant_type: 'authorization_code',
+              code: input.code,
+              redirect_uri: localOrigin + '/',
+              code_verifier: input.verifier,
+            })
+          })
+          break
+        case '/api/apple':
+          await engine.account(async () => {
+            state.credentials.apple = appleCredential(input.developer, input.user, localOrigin)
+          })
+          break
+        case '/api/disconnect':
+          await engine.account(async () => {
+            if (input.service === 'apple') delete state.credentials.apple
+            else if (input.service === 'spotify') delete state.credentials.spotify
+            else throw Error('Unknown service.')
+          })
+          break
+        case '/api/schedule':
+          engine.configure(input)
+          break
+        case '/api/run':
+          return respond(200, await engine.run())
+        case '/api/preview':
+          return respond(200, await engine.inspect(input.options, input.demo))
+        case '/api/cancel':
+          engine.cancel()
+          break
+        case '/api/approve':
+          return respond(200, await engine.approve(input.id, input.selection))
+        case '/api/clear':
+          engine.assertIdle()
+          state.history = []
+          vault.save()
+          break
+        default:
+          return respond(404, { error: 'Unknown operation.' })
+      }
+      const status: Status = {
+        version,
+        origin: localOrigin,
+        connected: engine.connected,
+        history: state.history,
+        busy: engine.busy,
+        schedule: state.schedule,
+        mobile,
+        expires: state.credentials.apple?.expires || null,
+      }
+      respond(200, status)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : ''
+      const safe =
+        e instanceof SyntaxError || e instanceof TypeError || /^(ENOENT|EPERM|EACCES|ENOSPC|EISDIR)/.test(msg)
+          ? 'Request failed. Check the host, network connection and account settings.'
+          : msg
+      respond(400, { error: safe.slice(0, 260) || 'Request failed.' })
+    }
+  }
+}

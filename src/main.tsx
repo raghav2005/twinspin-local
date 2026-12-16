@@ -1,0 +1,529 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeftRight,
+  CalendarClock,
+  CheckCircle2,
+  CircleHelp,
+  Clock3,
+  Disc3,
+  FlaskConical,
+  Heart,
+  History,
+  Link2,
+  ListMusic,
+  LoaderCircle,
+  Music2,
+  RefreshCw,
+  ScanLine,
+  Settings2,
+  ShieldCheck,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import '@fontsource-variable/manrope'
+import './style.css'
+import { Accounts, Modal, message } from './Accounts'
+import { Records, directions } from './Records'
+import { Review } from './Review'
+import { finishSpotify } from './auth'
+import { paired, call } from './local'
+import { Pairing } from './Pairing'
+import { Schedule } from './Schedule'
+import type { Run, Status } from './contracts'
+import { categories, defaultOptions, type Category, type Options, type Plan, type Selection } from './sync'
+
+const layout = [
+  ['favorites', Heart, 'Spotify Liked Songs and Apple Music Favorite Songs'],
+  ['playlists', ListMusic, 'Personal playlists and their tracks'],
+  ['albums', Disc3, 'Saved albums in both libraries'],
+  ['songs', Music2, 'Apple library songs and a separate Spotify playlist'],
+] as const
+type Screen = 'home' | 'history' | 'schedule' | 'reading' | 'review' | 'writing' | 'result'
+function Root() {
+  const [data, setData] = useState<Status | null>(null)
+  const [issue, setIssue] = useState('')
+  const [connectionError, setConnectionError] = useState('')
+  const [callback, setCallback] = useState(false)
+  const [starting, setStarting] = useState(true)
+  async function refresh() {
+    try {
+      const next = await call('status')
+      if (paired()) setData(next)
+      setConnectionError('')
+    } catch (e) {
+      setConnectionError(message(e))
+    }
+  }
+  useEffect(() => {
+    const unpair = () => {
+      setData(null)
+      setCallback(false)
+      setIssue('')
+    }
+    window.addEventListener('unpaired', unpair)
+    async function boot() {
+      if (paired()) {
+        try {
+          setCallback(await finishSpotify())
+        } catch (e) {
+          setIssue(message(e))
+          setCallback(true)
+        }
+        await refresh()
+      }
+      setStarting(false)
+    }
+    void boot()
+    const timer = setInterval(() => {
+      if (paired() && !document.hidden) void refresh()
+    }, 5000)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('unpaired', unpair)
+    }
+  }, [])
+  if (starting) return <main className="empty">Connecting to the local service…</main>
+  if (!data) return <Pairing ready={refresh} error={connectionError} />
+  return (
+    <>
+      <App data={data} refresh={refresh} issue={issue} callback={callback} />
+      {connectionError && (
+        <div className="offline" role="alert">
+          {connectionError}
+        </div>
+      )}
+    </>
+  )
+}
+function App({
+  data,
+  refresh,
+  issue,
+  callback,
+}: {
+  data: Status
+  refresh: () => Promise<void>
+  issue: string
+  callback: boolean
+}) {
+  const active = data.connected.apple && data.connected.spotify
+  const [screen, setScreen] = useState<Screen>('home')
+  const [options, setOptions] = useState<Options>(defaultOptions)
+  const [demo, setDemo] = useState(!active)
+  const [accounts, setAccounts] = useState(callback)
+  const [help, setHelp] = useState(false)
+  const [authError, setAuthError] = useState(issue)
+  const [error, setError] = useState('')
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [completed, setCompleted] = useState(0)
+  const [clear, setClear] = useState(false)
+  const previewId = useRef('')
+  const busy = screen === 'reading' || screen === 'writing'
+  const history = data.history
+  const status =
+    data.busy || (screen === 'reading' ? 'Comparing both libraries…' : 'Waiting for the local service…')
+  useEffect(() => {
+    if (!active && !demo) {
+      setDemo(true)
+      setScreen('home')
+      setPlan(null)
+    }
+  }, [active, demo])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [screen])
+  useEffect(() => {
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    if (busy) window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [busy])
+  function navigate(next: Screen) {
+    setError('')
+    setPlan(null)
+    previewId.current = ''
+    setScreen(next)
+  }
+  function openAccounts() {
+    setAuthError('')
+    setAccounts(true)
+  }
+  function changeMode(d: boolean) {
+    navigate('home')
+    setDemo(d)
+  }
+  function toggle(c: Category) {
+    const set = new Set(options.categories)
+    if (set.has(c)) set.delete(c)
+    else set.add(c)
+    setOptions({ ...options, categories: [...set] })
+  }
+  async function preview(request: Options = options, sample = demo) {
+    if (!sample && !active) {
+      openAccounts()
+      return
+    }
+    setOptions(request)
+    setDemo(sample)
+    setScreen('reading')
+    setError('')
+    try {
+      const next = await call<{ id: string; plan: Plan }>('preview', { options: request, demo: sample })
+      previewId.current = next.id
+      setPlan(next.plan)
+      setScreen('review')
+    } catch (e) {
+      setError(message(e).includes('aborted') ? '' : message(e))
+      setScreen('home')
+    } finally {
+      void refresh()
+    }
+  }
+  const locked = useRef(false)
+  async function submit(selection: Selection) {
+    if (!previewId.current || !plan || locked.current) return
+    locked.current = true
+    setScreen('writing')
+    setCompleted(0)
+    try {
+      const entry = await call<Run>('approve', { id: previewId.current, selection: [...selection] })
+      setCompleted(entry.count)
+      setError(entry.error || '')
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setPlan(null)
+      setScreen('result')
+      previewId.current = ''
+      locked.current = false
+      void refresh()
+    }
+  }
+  return (
+    <>
+      <header className="topbar">
+        <div className="bar-inner">
+          <button className="brand" disabled={busy} onClick={() => navigate('home')}>
+            <img width="34" height="34" src="/icon.svg" alt="" />
+            Twinspin
+          </button>
+          <nav>
+            <button
+              disabled={busy}
+              aria-current={screen !== 'history' && screen !== 'schedule' ? 'page' : undefined}
+              onClick={() => {
+                if (screen !== 'home') navigate('home')
+              }}
+            >
+              <ArrowLeftRight size={17} />
+              Sync
+            </button>
+            <button
+              disabled={busy}
+              aria-current={screen === 'schedule' ? 'page' : undefined}
+              onClick={() => navigate('schedule')}
+            >
+              <CalendarClock size={17} />
+              Schedule
+            </button>
+            <button
+              disabled={busy}
+              aria-current={screen === 'history' ? 'page' : undefined}
+              onClick={() => navigate('history')}
+            >
+              <History size={18} />
+              History
+            </button>
+          </nav>
+          <div className="utilities">
+            {demo && (
+              <button className="demo-tag" disabled={busy} onClick={openAccounts}>
+                <FlaskConical size={15} />
+                <span>
+                  Demo<span className="long"> mode</span>
+                </span>
+              </button>
+            )}
+            <button
+              className="square"
+              disabled={busy}
+              title="Accounts and installation"
+              aria-label="Accounts and installation"
+              onClick={openAccounts}
+            >
+              <Settings2 size={21} />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main>
+        {screen === 'schedule' && (
+          <Schedule status={data} demo={demo} refresh={refresh} options={options} inspect={preview} />
+        )}
+        {screen === 'home' && (
+          <>
+            <div className="title">
+              <div>
+                <h1>Library sync</h1>
+                <p>
+                  {demo
+                    ? 'Try a sync with sample libraries or connect your accounts.'
+                    : 'Choose what to compare across your music libraries.'}
+                </p>
+              </div>
+              <button className="secondary connect" onClick={openAccounts}>
+                <Link2 size={18} />
+                {demo ? 'Connect accounts' : 'Manage accounts'}
+              </button>
+            </div>
+            {error && (
+              <div className="alert row" role="alert">
+                <TriangleAlert size={18} />
+                <span>{error}</span>
+                <button className="square push" aria-label="Dismiss error" onClick={() => setError('')}>
+                  <X size={18} />
+                </button>
+              </div>
+            )}
+            {data.schedule.enabled && (
+              <button className="running" onClick={() => navigate('schedule')}>
+                <CalendarClock size={17} />
+                {data.schedule.demo ? 'Demo' : 'Live'} schedule ·{' '}
+                {data.schedule.mode === 'review' ? 'Preview only' : 'Auto-add exact matches'} · Next{' '}
+                {new Date(data.schedule.next!).toLocaleString()}
+              </button>
+            )}
+            <Records
+              demo={demo}
+              direction={options.direction}
+              change={(direction) => setOptions({ ...options, direction })}
+            />
+            <section className="panel scope">
+              <div className="panel-heading">
+                <h2>What to sync</h2>
+                <button
+                  className="text-btn"
+                  onClick={() =>
+                    setOptions({
+                      ...options,
+                      categories: options.categories.length === 4 ? [] : defaultOptions.categories,
+                    })
+                  }
+                >
+                  {options.categories.length === 4 ? 'Deselect all' : 'Select all'}
+                </button>
+              </div>
+              {layout.map(([id, Icon, desc]) => (
+                <button
+                  role="switch"
+                  aria-label={categories[id]}
+                  aria-checked={options.categories.includes(id)}
+                  key={id}
+                  className="scope-row"
+                  onClick={() => toggle(id)}
+                >
+                  <span className={'tile ' + id}>
+                    <Icon size={21} strokeWidth={2.25} fill={id === 'favorites' ? 'currentColor' : 'none'} />
+                  </span>
+                  <span className="details">
+                    <strong>{categories[id]}</strong>
+                    <span className="sub">{desc}</span>
+                  </span>
+                  <span className="switch push" />
+                </button>
+              ))}
+            </section>
+            <div className="actions">
+              <span className="safety">
+                <ShieldCheck size={19} />
+                Adds only. Nothing gets deleted.
+              </span>
+              <button className="primary" disabled={!options.categories.length} onClick={() => preview()}>
+                <ScanLine size={19} />
+                Preview sync
+              </button>
+            </div>
+            <button className="help" onClick={() => setHelp(true)}>
+              <CircleHelp size={15} />
+              How matching works
+            </button>
+          </>
+        )}
+        {screen === 'review' && plan && (
+          <Review plan={plan} demo={demo} submit={submit} back={() => navigate('home')} />
+        )}
+        {busy && (
+          <section className="panel empty" aria-live="polite">
+            <LoaderCircle className="spin" size={42} />
+            <h2>{screen === 'reading' ? 'Comparing libraries' : 'Applying additions'}</h2>
+            <p>{status}</p>
+            {screen === 'reading' ? (
+              <button
+                className="secondary"
+                onClick={() => void call('cancel').catch((e) => setError(message(e)))}
+              >
+                Cancel scan
+              </button>
+            ) : (
+              <p>{completed} submitted. Keep this window open.</p>
+            )}
+          </section>
+        )}
+        {screen === 'result' && (
+          <section className="panel empty">
+            {error ? <TriangleAlert size={40} className="review" /> : <CheckCircle2 size={44} />}
+            <h1>{error ? 'Sync stopped' : demo ? 'Demo sync complete' : 'Additions submitted'}</h1>
+            <p>
+              {completed} {completed === 1 ? 'addition' : 'additions'}{' '}
+              {demo ? 'applied to the sample libraries.' : 'accepted for processing.'}
+            </p>
+            {error && (
+              <div role="alert" className="alert">
+                {error} Earlier batches may have succeeded. Check both services before starting a fresh scan.
+              </div>
+            )}
+            <p>
+              {demo
+                ? 'Only the local samples changed. Preview again to see what’s left.'
+                : 'Apple Music can take time to update. Re-scan after the libraries settle to verify the changes.'}
+            </p>
+            <div className="row">
+              <button className="secondary" onClick={() => navigate('home')}>
+                Back to sync
+              </button>
+              {demo && !error && (
+                <button className="primary" onClick={() => preview()}>
+                  <RefreshCw size={17} />
+                  Preview again
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {screen === 'history' && (
+          <>
+            <div className="title">
+              <div>
+                <h1>Sync history</h1>
+                <p>Manual and scheduled runs on the local service.</p>
+              </div>
+              {!!history.length && (
+                <button className="secondary" onClick={() => setClear(true)}>
+                  Clear history
+                </button>
+              )}
+            </div>
+            <section className="panel">
+              {history.length === 0 ? (
+                <div className="empty">
+                  <Clock3 size={36} />
+                  <h2>No syncs yet</h2>
+                  <p>Your previews from the scheduler and confirmed syncs will appear here.</p>
+                  <button className="primary" onClick={() => navigate('home')}>
+                    Go to sync
+                  </button>
+                </div>
+              ) : (
+                history.map((h) => (
+                  <div key={h.when} className="history-row row">
+                    <span className="tile playlists">
+                      <History size={20} />
+                    </span>
+                    <div className="details">
+                      <strong>
+                        {directions[h.direction]}
+                        {h.demo ? ' · Demo' : ''}
+                      </strong>
+                      <span className="sub">
+                        {new Date(h.when).toLocaleString()} ·{' '}
+                        {h.trigger === 'manual'
+                          ? 'Manual'
+                          : h.mode === 'exact'
+                            ? 'Scheduled additions'
+                            : 'Scheduled preview'}
+                      </span>
+                      {h.error && <span className="reason review">{h.error}</span>}
+                      {h.pending > 0 && (
+                        <span className="sub">
+                          {h.pending} left for review · {h.warnings} notices
+                        </span>
+                      )}
+                    </div>
+                    <span className="push">
+                      {h.error ? 'Stopped · ' : ''}
+                      {h.count} {h.count === 1 ? 'addition' : 'additions'}
+                    </span>
+                  </div>
+                ))
+              )}
+            </section>
+          </>
+        )}
+      </main>
+      {accounts && (
+        <Accounts
+          demo={demo}
+          useDemo={changeMode}
+          initialError={authError}
+          refresh={refresh}
+          status={data}
+          close={() => {
+            setAccounts(false)
+            if (!active) setDemo(true)
+          }}
+        />
+      )}
+      {clear && (
+        <Modal title="Clear sync history?" close={() => setClear(false)}>
+          <p>This removes the run summaries on this host. Your music stays in both libraries.</p>
+          <div className="modal-footer">
+            <button className="secondary" onClick={() => setClear(false)}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                void call('clear')
+                  .then(refresh)
+                  .catch((e) => setError(message(e)))
+                setClear(false)
+              }}
+            >
+              Clear history
+            </button>
+          </div>
+        </Modal>
+      )}
+      {help && (
+        <Modal title="How matching works" close={() => setHelp(false)}>
+          <h3>Favorites stay separate</h3>
+          <p>
+            Spotify Liked Songs pair with Apple Favorite Songs. Ordinary Apple songs use a private Spotify
+            playlist named “Twinspin · Library Songs”. Add songs to that playlist to send them back to your
+            Apple library.
+          </p>
+          <h3>Playlists and albums</h3>
+          <p>
+            Unique names pair personal playlists. Twinspin appends missing recordings once in source order. It
+            skips ambiguous names and read-only lists. Partial albums need review before saving the full
+            release.
+          </p>
+          <h3>Check your matches</h3>
+          <p>
+            Recording and release codes take priority. Twinspin also checks titles, artists, lengths and track
+            counts. Uncertain editions stay unchecked. Nothing is removed, so a future two-way sync may
+            suggest restoring an item you removed on just one service.
+          </p>
+          <p>
+            Only catalog metadata moves between services. Audio files, play counts and listening history stay
+            where they are.
+          </p>
+        </Modal>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<Root />)

@@ -1,0 +1,90 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import assert from 'node:assert/strict'
+
+const home = mkdtempSync(join(tmpdir(), 'twinspin-smoke-'))
+const socket = createServer()
+socket.listen(0, '127.0.0.1')
+await once(socket, 'listening')
+const port = socket.address().port
+await new Promise((resolve) => socket.close(resolve))
+const origin = 'http://127.0.0.1:' + port
+const root = resolve(process.argv[2] || '.')
+let child
+async function boot() {
+  child = spawn(process.execPath, ['runtime/cli.js'], {
+    cwd: root,
+    env: { ...process.env, TWINSPIN_HOME: home, TWINSPIN_PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const timer = setTimeout(() => child.kill(), 15000)
+  try {
+    for await (const line of createInterface({ input: child.stdout })) {
+      const code = line.match(/: ([0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})$/)?.[1]
+      if (code) return code
+    }
+    throw Error('Local service did not start.')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+async function stop() {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const done = once(child, 'exit')
+    child.kill('SIGTERM')
+    await done
+  }
+}
+let token = ''
+async function request(path, data = {}, status = 200, source = origin) {
+  const res = await fetch(origin + '/api/' + path, {
+    method: 'POST',
+    headers: { Origin: source, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  assert.equal(res.status, status, path + ' returned ' + res.status)
+  return res.json()
+}
+try {
+  const code = await boot()
+  assert.match(await (await fetch(origin)).text(), /Twinspin/)
+  assert.equal((await fetch(origin + '/device.key')).status, 404)
+  assert.equal((await fetch(origin + '/api/status')).status, 403)
+  await request('status', {}, 401)
+  await request('pair', { code }, 403, 'https://example.org')
+  token = (await request('pair', { code })).token
+  await request('pair', { code }, 400)
+  const status = await request('status')
+  assert.equal(status.schedule.enabled, false)
+  assert.ok(!('credentials' in status))
+  const config = { ...status.schedule, enabled: true, hours: 1, demo: true, mode: 'review' }
+  await request('schedule', config)
+  assert.equal((await request('run')).pending, 20)
+  const preview = await request('preview', { demo: true, options: config })
+  assert.equal(preview.plan.changes.length, 20)
+  assert.ok(!JSON.stringify(preview).includes('fingerprint'))
+  const selection = preview.plan.changes.filter((c) => c.status === 'ready').map((c) => [c.key, 0])
+  assert.equal((await request('approve', { id: preview.id, selection })).count, 18)
+  await request('approve', { id: preview.id, selection }, 400)
+  await stop()
+  await boot()
+  const restored = await request('status')
+  assert.equal(restored.history.length, 2)
+  assert.equal(restored.schedule.enabled, true)
+  await request('schedule', { ...config, mode: 'exact' })
+  assert.equal((await request('run')).count, 18)
+  assert.equal((await request('run')).count, 0)
+  await request('schedule', { enabled: false })
+  await request('run', {}, 400)
+  await request('signout')
+  await request('status', {}, 401)
+  console.log('Passed local HTTP smoke test including pairing, restart, review, automatic sync and sign-out.')
+} finally {
+  await stop()
+  rmSync(home, { recursive: true, force: true })
+}
