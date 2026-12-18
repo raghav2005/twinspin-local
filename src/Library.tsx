@@ -13,6 +13,7 @@ import {
 import { categories, norm, services, type Category, type Service, type Media } from './sync'
 import { Studio } from './StudioPanel'
 import type { Mix } from './studio'
+import { spotifySearch } from './free'
 import { Offline } from './Offline'
 import { Recap } from './Year'
 function CatalogLink({
@@ -94,7 +95,11 @@ export function LibraryPage({
   compose,
   mobile,
   mac,
+  free,
+  imported,
 }: {
+  free: boolean
+  imported: boolean
   demo: boolean
   restore: (rows: Row[]) => void
   compose: (m: Mix) => void
@@ -164,13 +169,20 @@ export function LibraryPage({
       <div className="title">
         <div>
           <h1>Library</h1>
-          <p>{demo ? 'Sample libraries' : 'Your connected accounts'} · Compare, back up and restore.</p>
+          <p>
+            {demo
+              ? 'Sample libraries'
+              : imported
+                ? 'Apple Music and your Spotify import'
+                : 'Your connected accounts'}{' '}
+            · Compare, back up and restore.
+          </p>
         </div>
         <button className="primary" disabled={working} onClick={() => open()}>
           {working ? 'Reading…' : 'Compare & back up'}
         </button>
       </div>
-      <Offline mac={mac && !mobile} demo={demo} />
+      <Offline mac={mac && !mobile} demo={demo} free={free} />
       {error && (
         <p className="alert" role="alert">
           {error}
@@ -298,21 +310,28 @@ export function LibraryPage({
                       )}
                       {(!r.apple || !r.spotify) && (
                         <div>
-                          <CatalogLink
-                            key={JSON.stringify([snap.when, category, m.id, list])}
-                            snap={snap}
-                            category={category}
-                            source={r.apple ? 'apple' : 'spotify'}
-                            m={m}
-                            listId={
-                              category === 'playlists'
-                                ? list[r.apple ? 'apple' : 'spotify']
-                                : category === 'songs' && r.spotify
-                                  ? snap.spotify.playlists.find((p) => p.name === 'Twinspin · Library Songs')
-                                      ?.id
-                                  : undefined
-                            }
-                          />
+                          {imported && r.apple ? (
+                            <a href={spotifySearch(m)} target="_blank" rel="noreferrer">
+                              Search Spotify ↗
+                            </a>
+                          ) : (
+                            <CatalogLink
+                              key={JSON.stringify([snap.when, category, m.id, list])}
+                              snap={snap}
+                              category={category}
+                              source={r.apple ? 'apple' : 'spotify'}
+                              m={m}
+                              listId={
+                                category === 'playlists'
+                                  ? list[r.apple ? 'apple' : 'spotify']
+                                  : category === 'songs' && r.spotify
+                                    ? snap.spotify.playlists.find(
+                                        (p) => p.name === 'Twinspin · Library Songs',
+                                      )?.id
+                                    : undefined
+                              }
+                            />
+                          )}
                         </div>
                       )}
                     </span>
@@ -354,7 +373,7 @@ export function LibraryPage({
           </>
         )}
       </section>
-      {snap && <Studio key={snap.when} snap={snap} compose={compose} mobile={mobile} />}
+      {snap && <Studio key={snap.when} snap={snap} compose={compose} mobile={mobile || imported} />}
       {!!missing.length && (
         <details className="panel toolkit">
           <summary>Unavailable items · {missing.length}</summary>

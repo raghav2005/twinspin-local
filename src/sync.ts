@@ -73,12 +73,14 @@ export type Change = {
   source: Media
   candidates: Media[]
   reason: string
-  status: 'ready' | 'review' | 'skipped'
+  status: 'ready' | 'review' | 'skipped' | 'manual'
   createOnly?: boolean
 }
 export type Selection = Map<string, number>
 export type Report = (message: string) => void
 export type Provider = {
+  file?: boolean
+  free?: boolean
   notices?: string[]
   remove?: (items: Media[]) => Promise<void>
   read: (categories: Category[], report: Report, signal: AbortSignal) => Promise<Library>
@@ -111,7 +113,7 @@ const versionsAgree = (a: Media, b: Media) =>
   (!a.ms || !b.ms || Math.abs(a.ms - b.ms) <= 2500) &&
   (!a.count || !b.count || a.count === b.count)
 
-function index(items: Media[]) {
+export function index(items: Media[]) {
   const ids = new Set(items.map((x) => x.id))
   const codes = new Set(items.map(code).filter(Boolean))
   const names = new Map<string, Media[]>()
@@ -163,6 +165,10 @@ export function match(
           : 'Title, artist and duration',
     }
   return { status: 'review', candidates, reason: 'Check the edition or artist' }
+}
+
+export function manualSpotify() {
+  return { status: 'manual' as const, candidates: [], reason: 'Save manually in Spotify' }
 }
 
 export async function scan(
@@ -232,6 +238,10 @@ export async function scan(
           changes.push({ ...base, status: 'skipped', reason: 'Local or unavailable item', candidates: [] })
           continue
         }
+        if (to === 'spotify' && pair.spotify.file) {
+          changes.push({ ...base, ...manualSpotify() })
+          continue
+        }
         const cacheKey = to + ':' + source.kind + ':' + source.id
         if (!native && !cache.has(cacheKey)) {
           const ref = JSON.stringify([cacheKey, source.code, source.artist, source.name, source.ms])
@@ -291,9 +301,10 @@ export async function scan(
     if (from === 'apple' && permits('favoriteAlbums'))
       await compare(apple.favoriteAlbums, spotify.albums, { category: 'favoriteAlbums' })
     for (const name of new Set(
-      [options.smart ? 'Twinspin · ' + options.smart : '', options.offline ? offlineName : ''].filter(
-        Boolean,
-      ),
+      [
+        options.smart ? 'Twinspin · ' + options.smart : '',
+        options.offline && !(to === 'spotify' && pair.spotify.free) ? offlineName : '',
+      ].filter(Boolean),
     )) {
       const matches = dest.playlists.filter((p) => norm(p.name) === norm(name))
       const list = matches[0]
@@ -396,6 +407,9 @@ export async function scan(
             candidates: [source],
             createOnly: true,
             reason: 'Create empty playlist',
+            ...(to === 'spotify' && pair.spotify.file
+              ? { ...manualSpotify(), reason: 'Create playlist in Spotify' }
+              : {}),
           })
         } else await compare(p.tracks, list?.tracks || [], target)
       }
@@ -412,7 +426,7 @@ export function batches(plan: Plan, selected: Selection) {
   const groups = new Map<string, { to: Service; target: Target; items: Map<string, Media> }>()
   for (const c of plan.changes) {
     const pick = selected.get(c.key)
-    if (pick === undefined || c.status === 'skipped' || !c.candidates[pick]) continue
+    if (pick === undefined || c.status === 'skipped' || c.status === 'manual' || !c.candidates[pick]) continue
     const key = JSON.stringify([c.to, c.target.category, c.target.listName])
     if (!groups.has(key)) groups.set(key, { to: c.to, target: c.target, items: new Map() })
     const m = c.candidates[pick]

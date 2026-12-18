@@ -1,3 +1,4 @@
+import { fileProvider } from '../src/free'
 import { appleProvider } from '../src/apple'
 import { spotifyProvider } from '../src/spotify'
 import { requester } from '../src/http'
@@ -42,9 +43,14 @@ export function connections(vault: Vault, origin: string): Pair {
     return refreshing
   }
   return {
-    spotify: spotifyProvider(
-      requester('spotify', async () => ({ Authorization: 'Bearer ' + (await access()) })),
-    ),
+    spotify: vault.state.spotifyImport
+      ? fileProvider(vault.state.spotifyImport)
+      : {
+          free: vault.state.spotifyFree,
+          ...spotifyProvider(
+            requester('spotify', async () => ({ Authorization: 'Bearer ' + (await access()) })),
+          ),
+        },
     apple: appleProvider(
       requester('apple', async () => {
         const a = vault.state.credentials.apple

@@ -1,6 +1,7 @@
 import {
   code,
   match,
+  manualSpotify,
   norm,
   opposite,
   type Media,
@@ -51,7 +52,10 @@ export async function compose(p: Pair, s: Snapshot, m: Mix, signal: AbortSignal)
     const listName = m.name.trim() + (m.size ? ' · ' + (1 + Math.floor(n / m.size)) : '')
     if (dest.playlists.some((l) => norm(l.name) === norm(listName)))
       throw Error('Choose a new playlist name. Your existing playlists will stay untouched.')
-    const result = match(source, source.unavailable ? [] : await p[to].search(source, signal))
+    const result =
+      to === 'spotify' && p.spotify.file && !source.unavailable
+        ? manualSpotify()
+        : match(source, source.unavailable ? [] : await p[to].search(source, signal))
     plan.changes.push({
       ...result,
       key: String(n++),

@@ -41,6 +41,8 @@ export type Run = {
 }
 export type Inbox = { schedule: Schedule; when: number; items: string[]; total: number }
 export type Status = {
+  spotifyImport?: ReturnType<typeof import('./free').importSummary>
+  spotifyFree?: boolean
   mac?: boolean
   progress?: number
   jobs: Schedule[]

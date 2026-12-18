@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { call } from './local'
-export function Offline({ mac, demo }: { mac: boolean; demo: boolean }) {
+export function Offline({ mac, demo, free }: { mac: boolean; demo: boolean; free: boolean }) {
   const [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false)
   async function download() {
@@ -24,8 +24,8 @@ export function Offline({ mac, demo }: { mac: boolean; demo: boolean }) {
     <details className="panel toolkit">
       <summary>Offline listening</summary>
       <p>
-        Choose Merge favorites & prepare downloads on Sync. Approve the preview and wait for both apps to show
-        Twinspin · Offline favorites. Check that the correct accounts are signed in.
+        Choose Merge favorites on Sync. Approve the preview and wait for {free ? 'Apple Music' : 'both apps'}{' '}
+        to show Twinspin · Offline favorites. Check that the correct accounts are signed in.
       </p>
       {mac && !demo && (
         <button disabled={busy} className="secondary" onClick={download}>
@@ -34,8 +34,10 @@ export function Offline({ mac, demo }: { mac: boolean; demo: boolean }) {
       )}
       {message && <p role="status">{message}</p>}
       <p>
-        In Spotify Premium or on iPhone, open the playlist and select Download on each device. Music and
-        Spotify manage offline storage. Twinspin never exports audio files.
+        {free
+          ? 'Spotify Free allows music streaming only. Open the playlist in Apple Music on iPhone and select Download.'
+          : 'Open the playlist in Apple Music or Spotify Premium and select Download on each device.'}{' '}
+        Twinspin never exports audio files.
       </p>
     </details>
   )

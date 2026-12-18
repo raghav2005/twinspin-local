@@ -23,6 +23,8 @@ export type Credentials = {
   apple?: { developer: string; user: string; expires: number }
 }
 export type State = {
+  spotifyImport?: import('../src/free').SpotifyImport
+  spotifyFree?: boolean
   missing?: Record<string, import('../src/tracker').Missing[]>
   snapshots?: import('../src/archive').Snapshot[]
   jobs?: Schedule[]

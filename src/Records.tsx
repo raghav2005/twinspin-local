@@ -59,10 +59,12 @@ function Wave() {
   )
 }
 export function Records({
+  imported,
   demo,
   direction,
   change,
 }: {
+  imported?: boolean
   demo: boolean
   direction: Direction
   change: (d: Direction) => void
@@ -79,8 +81,8 @@ export function Records({
           </div>
           <h2>{services[s]}</h2>
           <span className="connection">
-            {!demo && <i />}
-            {demo ? 'Sample library' : 'Connected'}
+            {!demo && !(imported && s === 'spotify') && <i />}
+            {demo ? 'Sample library' : imported && s === 'spotify' ? 'Imported copy' : 'Connected'}
           </span>
         </div>
       ))}

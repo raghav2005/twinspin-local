@@ -8,11 +8,15 @@ import type { Route, Profile } from './rules'
 type Lists = Record<Service, { name: string; id: string }[]>
 export function Controls({
   value: o,
+  free,
+  imported,
   update,
   demo,
   profiles,
   refresh,
 }: {
+  free: boolean
+  imported: boolean
   value: Options
   update: (o: Options) => void
   demo: boolean
@@ -237,17 +241,21 @@ export function Controls({
         />{' '}
         Copy descriptions when creating playlists
       </label>
-      <label>
-        <input type="checkbox" checked={!!o.covers} onChange={(e) => patch({ covers: e.target.checked })} />{' '}
-        Copy my Apple playlist covers to new Spotify playlists. I have rights to these images.
-      </label>
+      {!imported && (
+        <label>
+          <input type="checkbox" checked={!!o.covers} onChange={(e) => patch({ covers: e.target.checked })} />{' '}
+          Copy my Apple playlist covers to new Spotify playlists. I have rights to these images.
+        </label>
+      )}
       <label>
         <input type="checkbox" checked={!!o.offline} onChange={(e) => patch({ offline: e.target.checked })} />{' '}
-        Prepare offline favorites on both services
+        Prepare offline favorites {free ? 'in Apple Music' : 'on both services'}
       </label>
       <p>
-        Smart lists add matching favorites from both accounts, independent of direction. In each music app,
-        open Twinspin · Offline favorites and choose Download on each device.{' '}
+        Smart lists add matching favorites from both accounts, independent of direction.{' '}
+        {free
+          ? 'Spotify Free does not include offline music. Open Twinspin · Offline favorites in Apple Music to download it.'
+          : 'In each music app, open Twinspin · Offline favorites and choose Download on each device.'}{' '}
         <a href="https://support.spotify.com/article/listen-offline/" target="_blank" rel="noreferrer">
           Spotify
         </a>{' '}

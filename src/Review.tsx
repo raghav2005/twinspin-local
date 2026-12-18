@@ -11,6 +11,8 @@ import {
   type Plan,
   type Selection,
 } from './sync'
+import { checklist, spotifyLink, spotifyTask } from './free'
+import { download } from './archive'
 import { call } from './local'
 import { Badge } from './Records'
 import { Modal } from './Accounts'
@@ -35,6 +37,41 @@ function MediaLink({ item }: { item: Media }) {
     </a>
   ) : (
     <>{item.name}</>
+  )
+}
+export function ManualTasks({ changes }: { changes: Plan['changes'] }) {
+  const items = changes.filter((c) => c.status === 'manual')
+  if (!items.length) return null
+  return (
+    <div className="manual-actions">
+      <p>
+        <strong>{items.length} to do in Spotify.</strong> Open each link and check the edition before saving.
+        Twinspin can only submit Apple Music additions with an imported copy.
+      </p>
+      <button className="secondary" onClick={() => download('spotify-checklist.csv', checklist(items))}>
+        Download Spotify checklist
+      </button>
+      <details>
+        <summary>Move several tracks or playlists on iPhone</summary>
+        <p>
+          In Spotify, open <strong>Your Library → Import your music from other apps</strong> if available.
+          Choose Apple Music, then select tracks or playlists. The Apple Music playlist{' '}
+          <strong>Twinspin · Offline favorites</strong> can carry your merged favorites. Check Liked Songs
+          separately after importing.
+        </p>
+        <p>
+          This optional{' '}
+          <a
+            href="https://support.spotify.com/article/importing-your-playlists-to-spotify/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Spotify transfer
+          </a>{' '}
+          uses TuneMyMusic and asks for separate consent. Twinspin never sends it your files or credentials.
+        </p>
+      </details>
+    </div>
   )
 }
 export function Review({
@@ -66,6 +103,7 @@ export function Review({
     }
   }
   const [selected, setSelected] = useState<Selection>(() => autoSelection(plan))
+  const manual = plan.changes.some((c) => c.status === 'manual')
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [confirm, setConfirm] = useState(false)
@@ -116,6 +154,7 @@ export function Review({
           ))}
         </details>
       )}
+      <ManualTasks changes={plan.changes} />
       {notice && <p role="status">{notice}</p>}
       <div className="panel preview">
         {plan.changes.length === 0 ? (
@@ -128,25 +167,29 @@ export function Review({
           <>
             <div className="filters">
               <div className="tabs">
-                {Object.entries({ all: 'All', ready: 'Matched', review: 'Review', skipped: 'Skipped' }).map(
-                  ([id, name]) => (
-                    <button
-                      key={id}
-                      aria-pressed={id === filter}
-                      onClick={() => {
-                        setFilter(id)
-                        setLimit(60)
-                      }}
-                    >
-                      {name}{' '}
-                      <span>
-                        {id === 'all'
-                          ? plan.changes.length
-                          : plan.changes.filter((c) => c.status === id).length}
-                      </span>
-                    </button>
-                  ),
-                )}
+                {Object.entries({
+                  all: 'All',
+                  ready: 'Matched',
+                  review: 'Review',
+                  skipped: 'Skipped',
+                  ...(manual ? { manual: 'In Spotify' } : {}),
+                }).map(([id, name]) => (
+                  <button
+                    key={id}
+                    aria-pressed={id === filter}
+                    onClick={() => {
+                      setFilter(id)
+                      setLimit(60)
+                    }}
+                  >
+                    {name}{' '}
+                    <span>
+                      {id === 'all'
+                        ? plan.changes.length
+                        : plan.changes.filter((c) => c.status === id).length}
+                    </span>
+                  </button>
+                ))}
               </div>
               <label className="search">
                 <Search size={16} />
@@ -191,10 +234,22 @@ export function Review({
                   </strong>
                   <div className="sub">
                     {c.source.artist} ·{' '}
-                    {services[c.reason === 'Already in this catalog' ? c.to : opposite(c.to)]}
+                    {
+                      services[
+                        c.reason === 'Already in this catalog' ||
+                        (c.status === 'manual' && c.source.url?.startsWith('https://open.spotify.com/'))
+                          ? c.to
+                          : opposite(c.to)
+                      ]
+                    }
                   </div>
                   <div className={'reason ' + c.status}>{c.reason}</div>
-                  {!c.createOnly && (
+                  {c.status === 'manual' && (
+                    <a href={spotifyLink(c)} target="_blank" rel="noreferrer">
+                      {spotifyTask(c)} in Spotify <ExternalLink size={13} />
+                    </a>
+                  )}
+                  {c.status !== 'manual' && !c.createOnly && (
                     <button className="text-btn" onClick={() => lookup(c.key)}>
                       Search catalog
                     </button>

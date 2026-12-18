@@ -87,7 +87,10 @@ export class Engine {
     }
   }
   get connected() {
-    return { apple: !!this.state.credentials.apple, spotify: !!this.state.credentials.spotify }
+    return {
+      apple: !!this.state.credentials.apple,
+      spotify: !!(this.state.credentials.spotify || this.state.spotifyImport),
+    }
   }
   assertIdle() {
     if (this.busy) throw Error('Another operation is running. Wait for it to finish.')
@@ -165,6 +168,7 @@ export class Engine {
       !c ||
       c.key !== key ||
       c.createOnly ||
+      (c.to === 'spotify' && p.pair.spotify.file) ||
       typeof query !== 'string' ||
       !query.trim() ||
       query.length > 180
@@ -199,6 +203,8 @@ export class Engine {
     }
     const options = readOptions(input)
     this.assertMode(input.demo)
+    if (!input.demo && this.state.spotifyImport && input.mode !== 'review')
+      throw Error('Schedules using imported Spotify data are preview only.')
     if (
       input.enabled !== true ||
       !intervals.some((h) => h === input.hours) ||
@@ -368,6 +374,8 @@ export class Engine {
   async cleanup(config: Cleanup, session: string) {
     this.assertIdle()
     this.assertMode(config.demo)
+    if (!config.demo && this.state.spotifyImport)
+      throw Error('Removal review is unavailable for imported Spotify data.')
     this.busy = 'Checking removal candidates'
     this.ticket = undefined
     try {
@@ -499,7 +507,9 @@ export class Engine {
         change.key !== key ||
         !Number.isInteger(pick) ||
         !change.candidates[pick] ||
-        change.status === 'skipped'
+        change.status === 'skipped' ||
+        change.status === 'manual' ||
+        (change.to === 'spotify' && current.pair.spotify.file)
       )
         throw Error('Invalid selection.')
     }
@@ -578,7 +588,8 @@ export class Engine {
         ))
       if (!approved) this.track(demo, plan)
       entry.warnings = plan.warnings.length
-      const selected = chosen || (mode === 'exact' ? exactOnly(plan) : new Map<string, number>())
+      const selected =
+        chosen || (mode === 'exact' && !pair.spotify.file ? exactOnly(plan) : new Map<string, number>())
       if (!chosen && !demo) {
         for (const c of plan.changes)
           if (
@@ -593,7 +604,13 @@ export class Engine {
       }
       entry.details = plan.changes.map(
         (c) =>
-          (selected.has(c.key) ? 'Selected' : c.status === 'skipped' ? 'Unavailable' : 'Pending') +
+          (selected.has(c.key)
+            ? 'Selected'
+            : c.status === 'manual'
+              ? 'Manual in Spotify'
+              : c.status === 'skipped'
+                ? 'Unavailable'
+                : 'Pending') +
           ' · ' +
           c.source.name +
           ' · ' +

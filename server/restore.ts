@@ -4,6 +4,8 @@ import {
   emptyLibrary,
   norm,
   match,
+  manualSpotify,
+  index,
   fingerprint,
   type Pair,
   type Plan,
@@ -22,6 +24,7 @@ export async function restore(pair: Pair, rows: Row[], signal: AbortSignal): Pro
     if (scope.length) targetLib[service] = await pair[service].read(scope, () => {}, signal)
   }
   const seen = new Set<string>()
+  const indexes = new Map<Media[], ReturnType<typeof index>>()
   for (const { service: to, category, playlist, item: m } of rows) {
     const lib = targetLib[to]
     if (
@@ -67,7 +70,15 @@ export async function restore(pair: Pair, rows: Row[], signal: AbortSignal): Pro
         fingerprint: fingerprint(existing),
       })
     } else existing = lib[category]
-    const result = match(source, await pair[to].search(source, signal))
+    const manual = to === 'spotify' && pair.spotify.file
+    if (manual) {
+      if (!indexes.has(existing)) indexes.set(existing, index(existing))
+      if (indexes.get(existing)!(source)) {
+        plan.present++
+        continue
+      }
+    }
+    const result = manual ? manualSpotify() : match(source, await pair[to].search(source, signal))
     const rowKey = JSON.stringify([to, category, playlist, result.candidates[0]?.id || source])
     if (
       seen.has(rowKey) ||

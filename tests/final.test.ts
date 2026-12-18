@@ -70,6 +70,8 @@ test('desktop QR is single-use and the paired phone cannot invoke sensitive oper
     'cleanup',
     'remove',
     'spotify',
+    'spotify-import',
+    'spotify-plan',
     'apple',
     'revoke',
   ])

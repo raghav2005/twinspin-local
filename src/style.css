@@ -1871,3 +1871,82 @@ details p {
 .toolkit input[type='file'] {
   font-size: 0.8rem;
 }
+
+.account .plan-title {
+  color: var(--ink);
+  font-weight: 750;
+  margin: 14px 0 8px;
+}
+.plan-picker,
+.source-picker {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  margin: 8px 0 14px;
+}
+.plan-picker button,
+.source-picker button {
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 44px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.plan-picker button[aria-pressed='true'],
+.source-picker button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--deep);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.source-picker button {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 11px;
+}
+.source-picker small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+.account p + p,
+.file-picker {
+  margin-top: 10px;
+}
+.account .file-picker input {
+  font-size: 0.84rem;
+}
+.file-counts {
+  padding: 12px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.file-counts p {
+  margin: 4px 0 0;
+}
+.preview .tabs {
+  flex-wrap: wrap;
+}
+.manual-actions {
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+.manual-actions button {
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .source-picker {
+    grid-template-columns: 1fr;
+  }
+}
+.manual-actions details {
+  margin-top: 12px;
+}
+.manual-actions details p {
+  max-width: 72ch;
+}

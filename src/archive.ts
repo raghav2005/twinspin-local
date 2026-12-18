@@ -16,7 +16,21 @@ export function flatten(s: Snapshot) {
 }
 export const key = (m: Media) => JSON.stringify([m.kind, code(m) || [norm(m.artist), norm(m.name)]])
 export function difference(a: Media[], b: Media[]) {
-  const index = (items: Media[]) => new Map(items.map((x) => [key(x), x]))
+  // Account Data lacks ISRCs/UPCs. Use names only where the other collection lacks an identifier.
+  const title = (m: Media) => JSON.stringify([m.kind, norm(m.artist), norm(m.name)])
+  const byTitle = new Map<string, Set<string>>()
+  for (const item of [...a, ...b]) {
+    const t = title(item)
+    if (!byTitle.has(t)) byTitle.set(t, new Set())
+    byTitle.get(t)!.add(code(item))
+  }
+  const index = (items: Media[]) =>
+    new Map(
+      items.map((x) => {
+        const codes = byTitle.get(title(x))!
+        return [codes.has('') && codes.size === 2 ? title(x) : key(x), x]
+      }),
+    )
   const left = index(a),
     right = index(b)
   const all = new Set([...left.keys(), ...right.keys()])
@@ -32,17 +46,17 @@ export function duplicates(items: Media[]) {
   })
 }
 const headers = ['service', 'category', 'playlist', 'name', 'artist', 'kind', 'code', 'ms', 'count']
+export const quoteCsv = (v: unknown) =>
+  '"' +
+  String(v ?? '')
+    .replace(/^([\s]*[=+@-])/, "'$1")
+    .replaceAll('"', '""') +
+  '"'
 export function csv(rows: Row[]) {
-  const q = (v: unknown) =>
-    '"' +
-    String(v ?? '')
-      .replace(/^([\s]*[=+@-])/, "'$1")
-      .replaceAll('"', '""') +
-    '"'
   return [
     headers.join(','),
     ...rows.map(({ service, category, playlist, item: m }) =>
-      [service, category, playlist, m.name, m.artist, m.kind, m.code, m.ms, m.count].map(q).join(','),
+      [service, category, playlist, m.name, m.artist, m.kind, m.code, m.ms, m.count].map(quoteCsv).join(','),
     ),
   ].join('\r\n')
 }

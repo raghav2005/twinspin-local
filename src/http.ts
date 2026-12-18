@@ -70,6 +70,10 @@ export function requester(service: Service, headers: () => Promise<Record<string
         })
         continue
       }
+      if (response.status === 403 && service === 'spotify')
+        throw Error(
+          'Spotify denied access. Check the app owner’s Premium status, your invitation and app permissions, or import Spotify data in Accounts.',
+        )
       if ([401, 403].includes(response.status))
         throw Error(name + ' denied access. Check your subscription and reconnect in Accounts.')
       throw Error(

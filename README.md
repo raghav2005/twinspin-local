@@ -4,11 +4,23 @@
 
 Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs a local web interface and a background worker. Use a browser on the host, or pair an iPhone on your private network. Every installation uses its own provider credentials. No Twinspin cloud account, hosted dashboard or remote scheduler is required.
 
+## Choose your Spotify plan
+
+On the host, open **Connect accounts** and answer **Do you have Spotify Premium?** The app remembers your choice. Existing sign-ins continue to work.
+
+| Spotify access | How to get started | What happens |
+| --- | --- | --- |
+| Premium | Choose **Yes, Premium** and connect your Personal app. | Live two-way sync, optional scheduled additions and offline playlists for both services. |
+| Free with an invitation | Choose **No, Spotify Free → Use an invited app**. Enter the public client ID of a trusted app that has added you, then authorize your own account. | Live sync and schedules work as above. Only Apple Music prepares offline music. |
+| Free without an invitation | Choose **No, Spotify Free → Import my data**. Select YourLibrary.json and the Playlist JSON files from [Spotify Account data](https://www.spotify.com/account/privacy/). | Review additions to Apple Music. Use the Spotify checklist or Spotify’s mobile import to finish the reverse direction. Scheduled comparisons are preview only. |
+
+[Spotify’s Personal app rules](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai) require Premium for the owner of the developer app. The file route needs no Spotify developer app or Spotify subscription payment. Read the [Free setup guide](docs/LOCAL.md#spotify-free-without-an-invitation) for refresh, privacy and coverage limits.
+
 ## Merge every like and favorite
 
-Choose **Merge favorites & prepare downloads** on Sync. This previews a two-way union of Spotify Liked Songs and Apple Favorite Songs, plus a private offline playlist on each service. It leaves ordinary library songs and other playlists out of this shortcut. Review any uncertain recordings, then confirm the additions. Run it again after the apps finish updating to check for gaps.
+Choose **Merge favorites & prepare downloads** on Sync. This previews a two-way union of Spotify Liked Songs and Apple Favorite Songs, plus private offline playlists on eligible services. With Spotify Free, choose **Merge favorites & prepare Apple downloads**. An imported copy gives you a checklist for the Spotify side. It leaves ordinary library songs and other playlists out of this shortcut. Review any uncertain recordings, then confirm the additions. Run it again after the apps finish updating to check for gaps.
 
-On a connected Mac, open **Library → Offline listening → Download in Music on this Mac**. Approve the device prompt if requested and check progress in Music. On iPhone or in Spotify Premium, open **Twinspin · Offline favorites** and choose Download in the native app. Each device has its own offline storage. See [Apple’s offline guide](https://support.apple.com/guide/iphone/add-music-and-listen-offline-iph0cff2d191/ios) and [Spotify’s offline guide](https://support.spotify.com/article/listen-offline/).
+On a connected Mac, open **Library → Offline listening → Download in Music on this Mac**. Approve the device prompt if requested and check progress in Music. In Apple Music on iPhone or in Spotify Premium, open **Twinspin · Offline favorites** and choose Download in the native app. Each device has its own offline storage. See [Apple’s offline guide](https://support.apple.com/guide/iphone/add-music-and-listen-offline-iph0cff2d191/ios) and [Spotify’s offline guide](https://support.spotify.com/article/listen-offline/).
 
 ## Mac menu bar app
 
@@ -16,7 +28,7 @@ Download the matching DMG from [Releases](https://github.com/raghav2005/twinspin
 
 ## Portable ZIP or source checkout
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.0.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.1.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 
@@ -30,11 +42,11 @@ npm run build
 npm start
 ```
 
-The GitHub-generated source ZIP also needs the install and build steps. For real music, follow [account setup](docs/LOCAL.md#connect-your-own-accounts). You need Apple Music with Sync Library, access to a MusicKit signing key, and a personal Spotify developer app whose owner has Premium. The demo works without these.
+The GitHub-generated source ZIP also needs the install and build steps. For real music, follow [account setup](docs/LOCAL.md#connect-your-own-accounts). Live Apple Music access requires Apple Music with Sync Library and access to a MusicKit signing key. Choose a Spotify route above. You can try the demo, preview an export and build your year in music without connecting either service.
 
 ## Schedule a background sync
 
-Choose **Schedule**, then choose the libraries, frequency, direction and categories. Select a policy and click **Enable schedule**. Name each independent schedule, or edit Main. See the [guide](docs/GUIDE.md) for clock times, Shortcuts and a local Docker installation. Switching the Sync screen between demo and real libraries leaves the saved schedule unchanged.
+With an imported Spotify copy, schedules compare the most recent files against Apple Music. Only a new import updates Spotify’s side. Live connections also support automatic additions. Choose **Schedule**, then choose the libraries, frequency, direction and categories. Select a policy and click **Enable schedule**. Name each independent schedule, or edit Main. See the [guide](docs/GUIDE.md) for clock times, Shortcuts and a local Docker installation. Switching the Sync screen between demo and real libraries leaves the saved schedule unchanged.
 
 | Policy | Behavior |
 | --- | --- |
@@ -77,7 +89,7 @@ Open Library to compare collections, inspect duplicates, back up and preview a r
 
 ## Privacy and tests
 
-Only loopback is enabled by default. Internet access is needed for provider sign-in, searches and live syncs. Provider tokens, profiles, schedules, browser session hashes, match history, up to eight snapshots and the last 50 detailed runs are stored locally. The portable edition uses AES-256-GCM with an adjacent key under the same OS account. Anyone able to read both files can recover the contents. Protect that account and its backups. The [local guide](docs/LOCAL.md#data-and-privacy) covers revocation and removal.
+Only loopback is enabled by default. Internet access is needed for provider sign-in, searches and live syncs. Imported Spotify music metadata, provider tokens, profiles, schedules, browser session hashes, match history, up to eight snapshots and the last 50 detailed runs are stored locally. The portable edition uses AES-256-GCM with an adjacent key under the same OS account. Anyone able to read both files can recover the contents. Protect that account and its backups. The [local guide](docs/LOCAL.md#data-and-privacy) covers revocation and removal.
 
 Run `npm run verify` from source for tests, type checking, production builds and a disposable end-to-end demo. Run `npm run package` after building to create and test the release ZIP. GitHub Actions checks changes on Linux and macOS. A matching version tag publishes a ZIP, Apple silicon DMG and checksums to GitHub Releases. See [test coverage and remaining device checks](docs/TESTING.md). The workflow never receives music credentials or runs anyone’s sync. See [release instructions](docs/ARCHITECTURE.md#release-process).
 

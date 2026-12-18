@@ -4,7 +4,8 @@ import { appearance, latest } from './desktop'
 import { call, signOut } from './local'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Settings2, X, ExternalLink, ShieldCheck } from 'lucide-react'
-import { authorizeApple, callback, connectSpotify, disconnect, prepareApple } from './auth'
+import { authorizeApple, disconnect, prepareApple } from './auth'
+import { SpotifySetup } from './SpotifySetup'
 import { Badge } from './Records'
 import { services, type Service } from './sync'
 
@@ -74,7 +75,6 @@ export function Accounts({
   useDemo: (d: boolean) => void
   initialError: string
 }) {
-  const [client, setClient] = useState(localStorage.getItem('ts.client') || '')
   const [token, setToken] = useState('')
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -106,7 +106,7 @@ export function Accounts({
           ? 'Step 3 of 3 · Preview the merge'
           : status.connected.spotify
             ? 'Step 2 of 3 · Authorize MusicKit'
-            : 'Step 1 of 3 · Register Spotify and connect'}
+            : 'Step 1 of 3 · Choose how to use Spotify'}
       </p>
       {(['spotify', 'apple'] as Service[]).map((s) => (
         <section key={s} className="account">
@@ -119,62 +119,40 @@ export function Accounts({
                 className="text-btn push"
                 onClick={() =>
                   run(async () => {
+                    if (
+                      s === 'spotify' &&
+                      status.spotifyImport &&
+                      !window.confirm(
+                        'Remove this local Spotify copy and clear live snapshots and match history? Your music on both services will stay in place.',
+                      )
+                    )
+                      return
                     useDemo(true)
                     if (s === 'apple') {
                       setReady(false)
                       setToken('')
-                    } else setClient('')
+                    }
                     await disconnect(s)
                   })
                 }
               >
-                Disconnect
+                {s === 'spotify' && status.spotifyImport ? 'Remove import' : 'Disconnect'}
               </button>
             )}
           </div>
-          {status.connected[s] ? (
+          {s === 'spotify' ? (
+            <SpotifySetup
+              status={status}
+              busy={busy}
+              run={run}
+              copyLine={(value) => <CopyLine value={value} />}
+            />
+          ) : status.connected[s] ? (
             <div className="connected">
               <Check size={16} /> Connected on this computer
             </div>
           ) : status.mobile ? (
             <p>Connect this service on your computer.</p>
-          ) : s === 'spotify' ? (
-            <>
-              <details>
-                <summary>Get a Spotify client ID</summary>
-                <p>
-                  Create a Personal app in the{' '}
-                  <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
-                    Spotify Dashboard <ExternalLink size={13} />
-                  </a>{' '}
-                  using your Premium account. Enable Web API, then register this exact redirect URI including
-                  the final slash.
-                </p>
-                <CopyLine value={callback()} />
-                <p>
-                  Allow image upload for optional covers, artist follow read and modify, library read and
-                  modify, private playlist read, and private and public playlist modify scopes. Copy the
-                  client ID. Keep your client secret private.
-                </p>
-              </details>
-              <label>
-                Client ID
-                <input
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={client}
-                  onChange={(e) => setClient(e.target.value.trim())}
-                  placeholder="32-character Spotify client ID"
-                />
-              </label>
-              <button
-                className="dark"
-                disabled={busy || !client}
-                onClick={() => run(() => connectSpotify(client))}
-              >
-                Connect Spotify
-              </button>
-            </>
           ) : (
             <>
               <details>
@@ -238,7 +216,7 @@ export function Accounts({
           {error}
         </div>
       )}
-      {busy && <p role="status">Waiting for authorization…</p>}
+      {busy && <p role="status">Updating accounts…</p>}
       <p className="privacy">
         <ShieldCheck size={18} />
         The local service saves account tokens on this computer. Paired browsers can approve syncs and manage

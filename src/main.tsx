@@ -29,7 +29,7 @@ import { Records, directions } from './Records'
 import { LibraryPage, RunDetails } from './Library'
 import type { Row } from './archive'
 import { Controls } from './Controls'
-import { Review } from './Review'
+import { Review, ManualTasks } from './Review'
 import { finishSpotify } from './auth'
 import { paired, call } from './local'
 import { Pairing } from './Pairing'
@@ -117,6 +117,8 @@ function App({
   const [screen, setScreen] = useState<Screen>('home')
   const [options, setOptions] = useState<Options>(defaultOptions)
   const [demo, setDemo] = useState(!active)
+  const imported = !demo && data.spotifyImport
+  const free = !demo && !!data.spotifyFree
   const [accounts, setAccounts] = useState(callback)
   const [help, setHelp] = useState(false)
   const [authError, setAuthError] = useState(issue)
@@ -211,7 +213,7 @@ function App({
     } catch (e) {
       setError(message(e))
     } finally {
-      setPlan(null)
+      if (!plan.changes.some((c) => c.status === 'manual')) setPlan(null)
       setScreen('result')
       previewId.current = ''
       locked.current = false
@@ -286,12 +288,27 @@ function App({
         </div>
       </header>
       <main>
+        {imported && (
+          <p className="alert">
+            Spotify copy imported {new Date(imported.importedAt).toLocaleDateString()}. Additions to Spotify
+            are manual.{' '}
+            {data.mobile ? (
+              'Refresh files on the host.'
+            ) : (
+              <button className="text-btn" onClick={openAccounts}>
+                Refresh files
+              </button>
+            )}
+          </p>
+        )}
         {screen === 'library' && (
           <LibraryPage
             mac={!!data.mac}
+            free={free}
+            imported={!!imported}
             mobile={data.mobile}
             compose={(mix) => preview(options, demo, undefined, mix)}
-            key={String(demo)}
+            key={String(demo) + String(data.spotifyImport?.importedAt)}
             demo={demo}
             restore={(rows) => preview(options, demo, rows)}
           />
@@ -344,6 +361,7 @@ function App({
               </button>
             )}
             <Records
+              imported={!!imported}
               demo={demo}
               direction={options.direction}
               change={(direction) => setOptions({ ...options, direction })}
@@ -389,6 +407,8 @@ function App({
               update={setOptions}
               demo={demo}
               profiles={data.profiles}
+              free={free}
+              imported={!!imported}
               refresh={refresh}
             />
             <div className="actions">
@@ -406,7 +426,7 @@ function App({
               onClick={() => preview({ direction: 'both', categories: ['favorites'], offline: true })}
             >
               <Heart size={16} />
-              Merge favorites & prepare downloads
+              {free ? 'Merge favorites & prepare Apple downloads' : 'Merge favorites & prepare downloads'}
             </button>
             <button className="help" onClick={() => setHelp(true)}>
               <CircleHelp size={15} />
@@ -458,6 +478,7 @@ function App({
                 ? 'Only the local samples changed. Preview again to see what’s left.'
                 : 'Apple Music can take time to update. Re-scan after the libraries settle to verify the changes.'}
             </p>
+            {plan && <ManualTasks changes={plan.changes} />}
             {options.offline && (
               <button className="secondary" onClick={() => navigate('library')}>
                 Offline listening options

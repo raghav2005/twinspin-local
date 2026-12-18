@@ -47,6 +47,8 @@ export function Schedule({
   const [note, setNote] = useState('')
   const latest = status.history.find((h) => h.trigger !== 'manual' && (h.job || 'Main') === name)
   const canLive = status.connected.apple && status.connected.spotify
+  const imported = !draft.demo && !!status.spotifyImport
+  const policy = imported ? 'review' : draft.mode
   const busy = working || !!status.busy
   const change = (values: Partial<Config>) => {
     setDraft({ ...draft, ...values })
@@ -67,7 +69,7 @@ export function Schedule({
         const updated = await call(
           'schedule',
           type === 'save'
-            ? { ...draft, name: draft.name || 'Main', enabled: true }
+            ? { ...draft, mode: policy, name: draft.name || 'Main', enabled: true }
             : { name, enabled: false },
         )
         const id = type === 'save' ? draft.name || 'Main' : name
@@ -243,9 +245,20 @@ export function Schedule({
           ))}
         </div>
         <h3>When a match is found</h3>
+        {imported && (
+          <p>
+            Preview only. Schedules compare Apple Music with your last Spotify import. Refresh the files in
+            Accounts to include new Spotify saves.
+          </p>
+        )}
         <div className="policies">
           {(['review', 'exact'] as const).map((m) => (
-            <button key={m} aria-pressed={draft.mode === m} onClick={() => change({ mode: m })}>
+            <button
+              key={m}
+              disabled={imported && m === 'exact'}
+              aria-pressed={policy === m}
+              onClick={() => change({ mode: m })}
+            >
               {m === 'review' ? <ShieldCheck size={20} /> : <ArrowLeftRight size={20} />}
               <div className="details">
                 <strong>{m === 'review' ? 'Preview only' : 'Auto-add exact matches'}</strong>
@@ -255,7 +268,7 @@ export function Schedule({
                     : 'Add unique ISRC or UPC matches. Hold the rest for review.'}
                 </span>
               </div>
-              {draft.mode === m && <Check size={17} className="push" />}
+              {policy === m && <Check size={17} className="push" />}
             </button>
           ))}
         </div>
@@ -267,6 +280,8 @@ export function Schedule({
         update={change}
         demo={draft.demo}
         profiles={status.profiles}
+        free={!draft.demo && !!status.spotifyFree}
+        imported={imported}
         refresh={refresh}
       />
       <div className="actions">
@@ -277,7 +292,7 @@ export function Schedule({
         <button
           className="primary"
           disabled={busy || !draft.categories.length || (!draft.demo && !canLive)}
-          onClick={() => (draft.mode === 'exact' && !draft.demo ? setPrompt(true) : action('save'))}
+          onClick={() => (policy === 'exact' && !draft.demo ? setPrompt(true) : action('save'))}
         >
           {saved.enabled ? 'Save schedule' : 'Enable schedule'}
         </button>

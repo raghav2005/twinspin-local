@@ -3,7 +3,7 @@ const stateKey = 'ts.pkce'
 const random = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('')
 export const callback = () => location.origin + '/'
-export async function connectSpotify(client: string) {
+export async function connectSpotify(client: string, free = false) {
   if (!/^[a-zA-Z0-9]{32}$/.test(client))
     throw Error('Enter the 32-character Spotify client ID from your app settings.')
   const verifier = random(),
@@ -13,7 +13,7 @@ export async function connectSpotify(client: string) {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '')
-  sessionStorage.setItem(stateKey, JSON.stringify({ client, state, verifier, started: Date.now() }))
+  sessionStorage.setItem(stateKey, JSON.stringify({ client, free, state, verifier, started: Date.now() }))
   localStorage.setItem('ts.client', client)
   const params = new URLSearchParams({
     client_id: client,
@@ -36,7 +36,12 @@ export async function finishSpotify() {
   if (!saved || !saved.state || p.get('state') !== saved.state || Date.now() - saved.started > 600000)
     throw Error('This sign-in could not be verified. Start again in this same Safari window.')
   if (!p.get('code') || p.has('error')) throw Error('Spotify sign-in was cancelled. You can try again.')
-  await call('spotify', { client: saved.client, code: p.get('code'), verifier: saved.verifier })
+  await call('spotify', {
+    client: saved.client,
+    code: p.get('code'),
+    verifier: saved.verifier,
+    free: saved.free === true,
+  })
   return true
 }
 

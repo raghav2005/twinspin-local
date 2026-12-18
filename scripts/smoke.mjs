@@ -92,9 +92,34 @@ try {
   const selection = preview.plan.changes.filter((c) => c.status === 'ready').map((c) => [c.key, 0])
   assert.equal((await request('approve', { id: preview.id, selection })).count, 18)
   await request('approve', { id: preview.id, selection }, 400)
+  const files = [
+    {
+      tracks: [
+        { track: 'My test track', artist: 'Test Artist', uri: 'spotify:track:1234567890123456789012' },
+      ],
+    },
+  ]
+  await request('spotify-import', { files: [{}], previous: null }, 400)
+  const imported = await request('spotify-import', { files, previous: null })
+  assert.equal(imported.spotifyImport.likes, 1)
+  assert.equal(imported.spotifyFree, true)
+  assert.ok(!JSON.stringify(imported).includes('My test track'))
+  await request('spotify-import', { files, previous: null }, 400)
+  await request('spotify-plan', { free: false }, 400)
   await stop()
   await boot()
   const restored = await request('status')
+  assert.equal(restored.spotifyImport.likes, 1)
+  assert.equal(restored.connected.spotify, true)
+  const replaced = await request('spotify-import', {
+    files: [{ albums: [{ artist: 'Example', album: 'Album' }] }],
+    previous: restored.spotifyImport.importedAt,
+  })
+  assert.equal(replaced.spotifyImport.albums, 1)
+  assert.equal(replaced.spotifyImport.likes, 0)
+  const cleared = await request('disconnect', { service: 'spotify' })
+  assert.equal(cleared.connected.spotify, false)
+  assert.ok(!cleared.spotifyImport)
   assert.equal(restored.history.length, 3)
   assert.equal(restored.schedule.enabled, true)
   await request('schedule', { ...config, mode: 'exact' })
@@ -104,7 +129,9 @@ try {
   await request('run', {}, 400)
   await request('signout')
   await request('status', {}, 401)
-  console.log('Passed local HTTP smoke test including pairing, restart, review, automatic sync and sign-out.')
+  console.log(
+    'Passed local HTTP smoke test including pairing, Spotify import, restart, review, automatic sync and sign-out.',
+  )
 } finally {
   await stop()
   rmSync(home, { recursive: true, force: true })

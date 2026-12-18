@@ -1,3 +1,6 @@
+import { parseSpotifyFiles, fileProvider } from '../src/free.ts'
+import { demoPair } from '../src/demo.ts'
+import { scan, defaultOptions } from '../src/sync.ts'
 import { chromium, webkit } from 'playwright'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -47,6 +50,96 @@ try {
       await btn('Connect to Twinspin').click()
       await btn('Preview sync').waitFor()
       await check('home')
+      await btn('Connect accounts').click()
+      await p.getByText('Do you have Spotify Premium?').waitFor()
+      assert.equal(await p.getByPlaceholder('32-character Spotify client ID').count(), 0)
+      await check('plan')
+      await btn('Yes, Premium').click()
+      await p.getByPlaceholder('32-character Spotify client ID').waitFor()
+      await btn('No, Spotify Free').click()
+      assert.equal(await p.getByPlaceholder('32-character Spotify client ID').count(), 0)
+      await p.getByRole('button', { name: /Use an invited app/ }).click()
+      await p.getByText(/trusted Personal app/).waitFor()
+      await p.getByPlaceholder('32-character Spotify client ID').waitFor()
+      await p.getByRole('button', { name: /Import my data/ }).click()
+      await check('free')
+      const upload = p.getByLabel('Choose Spotify files')
+      const fixture = (name, data) => ({
+        name,
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(data)),
+      })
+      await upload.setInputFiles(fixture('History.json', [{ other: true }]))
+      await p
+        .getByRole('alert')
+        .filter({ hasText: /YourLibrary/ })
+        .waitFor()
+      const files = [
+        {
+          tracks: [
+            { track: 'Intro', artist: 'The xx' },
+            { track: 'Midnight City', artist: 'M83' },
+          ],
+          artists: [{ name: 'Sample' }],
+        },
+        {
+          playlists: [
+            { name: 'Test list', items: [{ track: { trackName: 'Intro', artistName: 'The xx' } }] },
+          ],
+        },
+      ]
+      await upload.setInputFiles([fixture('YourLibrary.json', files[0]), fixture('Playlist1.json', files[1])])
+      await p.getByText('2 liked songs · 0 albums · 1 artist').waitFor()
+      await p.getByText('Browse music & export CSV').click()
+      await p.getByLabel('Search imported music').fill('M83')
+      await p.getByText('Showing 1 of 1 matches').waitFor()
+      await btn('Import Spotify data').click()
+      await btn('Remove import').waitFor()
+      await btn('Close').click()
+      // The worker stores the real test import. Substitute a synthetic Apple library without signing in.
+      await p.route('**/api/status', async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        data.connected.apple = true
+        await route.fulfill({ json: data })
+      })
+      const plan = await scan(
+        { ...demoPair(), spotify: fileProvider(parseSpotifyFiles(files)) },
+        defaultOptions,
+        () => {},
+        new AbortController().signal,
+      )
+      await p.route('**/api/preview', (route) => route.fulfill({ json: { plan, id: 'fixture' } }))
+      await p.reload()
+      await p.getByText('Imported copy', { exact: true }).waitFor()
+      await btn('Preview sync').click()
+      const tasks = plan.changes.filter((c) => c.status === 'manual')
+      await btn('In Spotify ' + tasks.length).click()
+      assert.equal(await p.locator('.proposal input[type=checkbox]').count(), 0)
+      assert.equal(await btn('Search catalog').count(), 0)
+      assert.match(
+        await p
+          .getByRole('link', { name: /in Spotify/ })
+          .first()
+          .getAttribute('href'),
+        /^https:\/\/open\.spotify\.com\//,
+      )
+      await p.getByText('Move several tracks or playlists on iPhone').click()
+      await p.getByText(/uses TuneMyMusic/).waitFor()
+      const downloading = p.waitForEvent('download')
+      await btn('Download Spotify checklist').click()
+      assert.equal((await downloading).suggestedFilename(), 'spotify-checklist.csv')
+      await check('checklist')
+      await btn('Schedule').click()
+      assert.equal(await p.getByRole('button', { name: /Auto-add exact matches/ }).isDisabled(), true)
+      await p.unroute('**/api/status')
+      await p.unroute('**/api/preview')
+      await p.reload()
+      await btn('Connect accounts').click()
+      p.once('dialog', (dialog) => dialog.accept())
+      await btn('Remove import').click()
+      await p.getByText('Do you have Spotify Premium?').waitFor()
+      await btn('Close').click()
       await btn('Merge favorites & prepare downloads').click()
       await p
         .getByText(/Twinspin · Offline favorites/)
@@ -128,7 +221,7 @@ try {
           (web ? 'WebKit' : 'Chrome') +
           ' · ' +
           width +
-          'px · pairing, profile, approved demo, schedule, inventory, recap, dark theme',
+          'px · pairing, Premium, Free import, Spotify checklist, profile, approved demo, schedule, inventory, recap, dark theme',
       )
     } finally {
       proc.kill()
