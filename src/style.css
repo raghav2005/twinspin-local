@@ -1629,3 +1629,16 @@ details p {
     font-size: 1.65rem;
   }
 }
+
+.toolkit{padding:20px 24px;margin:16px 0;font-size:.9rem}
+.toolkit summary{font-weight:800;cursor:pointer;font-size:1rem}
+.toolkit>*+*{margin-top:14px}
+.toolkit label{display:block;font-weight:650}
+.toolkit input:not([type=checkbox]),.toolkit select,.toolkit textarea,.finder{border:1px solid var(--line);border-radius:10px;background:var(--field,#fff);color:var(--ink);padding:10px;max-width:100%;min-width:0;font:inherit}
+.toolkit input[type=number]{width:90px}
+.toolkit input[type=checkbox]{accent-color:var(--accent)}
+.flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:16px}
+.grid-tools select,.grid-tools input:not([type=checkbox]){display:block;width:100%;margin-top:6px}
+.toolkit .secondary{min-height:38px;padding:8px 14px}
+.toolkit p,.toolkit label{overflow-wrap:anywhere}

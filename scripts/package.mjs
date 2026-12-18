@@ -20,7 +20,7 @@ try {
     'README.md',
     'LICENSE',
     'CHANGELOG.md',
-    'docs/LOCAL.md',
+    'docs/LOCAL.md','docs/GUIDE.md',
     'docs/ARCHITECTURE.md',
   ])
     cpSync(path, join(folder, path), { recursive: true })

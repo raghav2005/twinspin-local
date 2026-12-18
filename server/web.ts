@@ -125,6 +125,13 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
             else throw Error('Unknown service.')
           })
           break
+        case '/api/profile':
+          engine.profile(input, input.remove === true)
+          break
+        case '/api/lists':
+          return respond(200, await engine.lists(input.demo))
+        case '/api/search':
+          return respond(200, await engine.search(input.id, input.key, input.query))
         case '/api/schedule':
           engine.configure(input)
           break
@@ -150,6 +157,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         origin: localOrigin,
         connected: engine.connected,
         history: state.history,
+        profiles: state.profiles || [],
         busy: engine.busy,
         schedule: state.schedule,
         mobile,

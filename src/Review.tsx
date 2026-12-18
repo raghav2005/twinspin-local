@@ -11,6 +11,7 @@ import {
   type Plan,
   type Selection,
 } from './sync'
+import { call } from './local'
 import { Badge } from './Records'
 import { Modal } from './Accounts'
 
@@ -24,16 +25,33 @@ function MediaLink({ item }: { item: Media }) {
   )
 }
 export function Review({
-  plan,
+  id,
+  plan: initial,
   back,
   submit,
   demo,
 }: {
+  id: string
   plan: Plan
   back: () => void
   submit: (selection: Selection) => void
   demo: boolean
 }) {
+  const [plan, setPlan] = useState(initial)
+  const [notice, setNotice] = useState('')
+  async function lookup(key: string) {
+    const query = window.prompt('Search the destination catalog by title or artist')
+    if (!query) return
+    try {
+      const result = await call<Plan['changes'][number]>('search', { id, key, query })
+      setPlan({ ...plan, changes: plan.changes.map((c) => (c.key === key ? result : c)) })
+      setNotice(
+        result.candidates.length ? 'Choose a destination match below.' : 'No results. Try another search.',
+      )
+    } catch (e) {
+      setNotice(String(e))
+    }
+  }
   const [selected, setSelected] = useState<Selection>(() => autoSelection(plan))
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
@@ -85,6 +103,7 @@ export function Review({
           ))}
         </details>
       )}
+      {notice && <p role="status">{notice}</p>}
       <div className="panel preview">
         {plan.changes.length === 0 ? (
           <div className="empty">
@@ -161,7 +180,12 @@ export function Review({
                     {c.source.artist} · {services[opposite(c.to)]}
                   </div>
                   <div className={'reason ' + c.status}>{c.reason}</div>
-                  {c.status === 'review' && (
+                  {!c.createOnly && (
+                    <button className="text-btn" onClick={() => lookup(c.key)}>
+                      Search catalog
+                    </button>
+                  )}
+                  {(c.status === 'review' || c.candidates.length > 1) && (
                     <label className="pick">
                       Destination match
                       <select

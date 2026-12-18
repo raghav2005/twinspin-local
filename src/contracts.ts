@@ -27,6 +27,7 @@ export type Run = {
   error?: string
 }
 export type Status = {
+  profiles: import('./rules').Profile[]
   connected: { apple: boolean; spotify: boolean }
   schedule: Schedule
   history: Run[]

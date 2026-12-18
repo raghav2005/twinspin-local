@@ -7,9 +7,9 @@
 Download the versioned application ZIP and its adjacent checksum from [GitHub Releases](https://github.com/raghav2005/twinspin-local/releases). On macOS, verify both files from their download folder before unpacking.
 
 ```sh
-shasum -a 256 -c twinspin-local-v0.2.0.zip.sha256
-unzip twinspin-local-v0.2.0.zip
-cd twinspin-local-v0.2.0
+shasum -a 256 -c twinspin-local-v0.3.0.zip.sha256
+unzip twinspin-local-v0.3.0.zip
+cd twinspin-local-v0.3.0
 npm start
 ```
 

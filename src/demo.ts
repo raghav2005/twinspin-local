@@ -58,7 +58,11 @@ export function demoPair(): Pair {
       read: async () => structuredClone(lib),
       search: async (item) => {
         if (item.code === 'DEMO20' && !spotify) return pick(21)
-        return all.filter((m) => m.code === item.code)
+        return all.filter((m) =>
+          item.code
+            ? m.code === item.code
+            : m.kind === item.kind && norm(m.name + ' ' + m.artist).includes(norm(item.name)),
+        )
       },
       write: async (target, items, progress) => {
         if (target.listName) {

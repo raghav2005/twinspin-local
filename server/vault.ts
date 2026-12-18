@@ -23,6 +23,8 @@ export type Credentials = {
   apple?: { developer: string; user: string; expires: number }
 }
 export type State = {
+  profiles?: import('../src/rules').Profile[]
+  memory?: Record<string, import('../src/rules').Memory>
   format: 1
   credentials: Credentials
   schedule: Schedule

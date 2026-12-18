@@ -1,0 +1,194 @@
+import { useState } from 'react'
+import { call } from './local'
+import { directions } from './Records'
+import { categories, type Options, type Service, type Direction } from './sync'
+import type { Route, Profile } from './rules'
+type Lists = Record<Service, { name: string; id: string }[]>
+export function Controls({
+  value: o,
+  update,
+  demo,
+  profiles,
+  refresh,
+}: {
+  value: Options
+  update: (o: Options) => void
+  demo: boolean
+  profiles: Profile[]
+  refresh: () => Promise<void>
+}) {
+  const [lists, setLists] = useState<Lists>(),
+    [name, setName] = useState(''),
+    [note, setNote] = useState('')
+  const patch = (v: Partial<Options>) => update({ ...o, ...v })
+  const routes = o.routes ?? []
+  async function save(remove = false) {
+    try {
+      await call('profile', { name: name.trim(), demo, options: o, remove })
+      await refresh()
+      setNote(remove ? 'Removed profile' : 'Saved profile')
+    } catch (e) {
+      setNote(String(e))
+    }
+  }
+  const dirs = Object.entries(directions).map(([id, d]) => (
+    <option key={id} value={id}>
+      {d}
+    </option>
+  ))
+  const route = (i: number, v: Partial<Route>) =>
+    patch({ routes: routes.map((r, n) => (n === i ? { ...r, ...v } : r)) })
+  return (
+    <details className="panel toolkit">
+      <summary>Profiles & sync rules</summary>
+      <p>
+        By default, merge both sides and keep every like and favorite. Rules below override the main
+        direction.
+      </p>
+      <div className="flex">
+        <select
+          aria-label="Load profile"
+          value=""
+          onChange={(e) => {
+            const p = profiles.find((p) => p.demo === demo && p.name === e.target.value)
+            if (p) {
+              setName(p.name)
+              update(p.options)
+              setNote('Loaded ' + p.name)
+            }
+          }}
+        >
+          <option value="">Load {demo ? 'demo' : 'live'} profile</option>
+          {profiles
+            .filter((p) => p.demo === demo)
+            .map((p) => (
+              <option key={p.name}>{p.name}</option>
+            ))}
+        </select>
+        <input placeholder="Profile name" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="secondary" onClick={() => save()}>
+          Save profile
+        </button>
+        {profiles.some((p) => p.demo === demo && p.name === name) && (
+          <button className="text-btn" onClick={() => save(true)}>
+            Forget profile
+          </button>
+        )}
+      </div>
+      {note && <p role="status">{note}</p>}
+      <div className="grid-tools">
+        {o.categories.map((c) => (
+          <label key={c}>
+            {categories[c]}
+            <select
+              value={o.directions?.[c] || ''}
+              onChange={(e) => patch({ directions: { ...o.directions, [c]: e.target.value || undefined } })}
+            >
+              <option value="">Use main direction</option>
+              {dirs}
+            </select>
+          </label>
+        ))}
+      </div>
+      {o.categories.includes('playlists') && (
+        <>
+          <h3>Playlist pairs</h3>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!o.onlyLinked}
+              onChange={(e) => patch({ onlyLinked: e.target.checked })}
+            />{' '}
+            Only sync selected playlists
+          </label>
+          <p>
+            Choose one side to match by name, or choose both to link them across renames. Each playlist can
+            belong to one pair.
+          </p>
+          <button
+            className="text-btn"
+            onClick={() =>
+              call<Lists>('lists', { demo })
+                .then(setLists)
+                .catch((e) => setNote(String(e)))
+            }
+          >
+            Load my playlists
+          </button>
+          {routes.map((r, i) => (
+            <div className="flex" key={i}>
+              {(['apple', 'spotify'] as const).map((s) => (
+                <select
+                  key={s}
+                  value={r[s] || ''}
+                  aria-label={s + ' playlist'}
+                  onChange={(e) => route(i, { [s]: e.target.value || undefined })}
+                >
+                  <option value="">{s === 'apple' ? 'Apple Music' : 'Spotify'} · auto</option>
+                  {r[s] && !lists?.[s].some((p) => p.id === r[s]) && <option value={r[s]}>{r[s]}</option>}
+                  {lists?.[s].map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              ))}
+              <select
+                aria-label="Pair direction"
+                value={r.direction}
+                onChange={(e) => route(i, { direction: e.target.value as Direction })}
+              >
+                {dirs}
+                <option value="off">Exclude</option>
+              </select>
+              <button
+                className="text-btn"
+                onClick={() => patch({ routes: routes.filter((_, n) => n !== i) })}
+              >
+                Remove rule
+              </button>
+            </div>
+          ))}
+          {lists && (
+            <button
+              className="secondary"
+              onClick={() =>
+                patch({ routes: [...routes, { direction: o.directions?.playlists ?? o.direction }] })
+              }
+            >
+              Add playlist rule
+            </button>
+          )}
+        </>
+      )}
+      <h3>Live automatic additions</h3>
+      <label>
+        Hold for review above{' '}
+        <input
+          type="number"
+          min="1"
+          max="5000"
+          value={o.limit ?? 50}
+          onChange={(e) => patch({ limit: Number(e.target.value) })}
+        />{' '}
+        additions
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={!!o.allowNew}
+          onChange={(e) => patch({ allowNew: e.target.checked })}
+        />{' '}
+        Allow new playlists
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={!!o.allowPublic}
+          onChange={(e) => patch({ allowPublic: e.target.checked })}
+        />{' '}
+        Allow public and unknown-visibility playlists
+      </label>
+    </details>
+  )
+}

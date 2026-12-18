@@ -13,6 +13,7 @@ import { intervals, type Schedule as Config, type Run, type Status } from './con
 import { categories, type Category, type Options } from './sync'
 import { directions } from './Records'
 import { Modal, message } from './Accounts'
+import { Controls } from './Controls'
 import { call } from './local'
 
 const frequency = (n: number) =>
@@ -133,7 +134,7 @@ export function Schedule({
           <button
             className="text-btn"
             disabled={busy || (!saved.demo && !canLive)}
-            onClick={() => inspect({ direction: saved.direction, categories: saved.categories }, saved.demo)}
+            onClick={() => inspect(saved, saved.demo)}
           >
             Review current changes
           </button>
@@ -226,6 +227,14 @@ export function Schedule({
           ))}
         </div>
       </section>
+      <Controls
+        key={String(draft.demo)}
+        value={draft}
+        update={change}
+        demo={draft.demo}
+        profiles={status.profiles}
+        refresh={refresh}
+      />
       <div className="actions">
         <span className="safety">
           <Clock3 size={17} />

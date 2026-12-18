@@ -1,11 +1,7 @@
-# Twinspin Local 0.2.0
+# Twinspin Local 0.3.0 · Profiles and playlist controls
 
-First standalone local release. Download the versioned ZIP, extract it and run `npm start` with Node.js 22.12 or newer. Open [the local interface](http://127.0.0.1:4783/) and enter the printed pairing code.
+Choose Profiles & sync rules on Sync or Schedule. Save a named set of rules, select individual playlists, pair different names by ID and override direction by category or pair. Link both sides to follow renames. Select Only sync selected playlists to exclude future lists. Load a profile before saving your schedule. Profiles are local and grouped by demo or live mode.
 
-- Added a local worker, an optional login service for macOS and Linux, and one-time browser pairing.
-- Added preview-only schedules and opt-in exact-match additions with missed-run recovery and local history.
-- Included manual two-way and directional syncing of songs, likes, favorites, saved albums and personal playlists.
-- Added optional private HTTPS access for iPhone, encrypted local storage and automatic Spotify refresh.
-- Added tests, CI and a downloadable application package with a SHA-256 checksum.
+Search the destination catalog on a preview row. Confirming a manual choice saves its mapping on this computer. Changing accounts resets remembered matches. Live auto-add holds new lists, public or unknown visibility lists and runs above 50 eligible additions for review by default. Change those settings separately from the manual preview. The isolated demo is exempt from live limits.
 
-Schedules start disabled. Live use needs your own Spotify and Apple credentials. See the [setup guide](https://github.com/raghav2005/twinspin-local/blob/main/docs/LOCAL.md) for details.
+[Full guide](https://github.com/raghav2005/twinspin-local/blob/v0.3.0/docs/GUIDE.md) · [Setup](https://github.com/raghav2005/twinspin-local/blob/v0.3.0/docs/LOCAL.md)

@@ -54,6 +54,7 @@ export function spotifyProvider(api: Requester): Provider {
           lib.playlists.push({
             id: p.id,
             name: p.name,
+            public: p.public !== false,
             readOnly,
             tracks: readOnly ? [] : await tracks(p.id, signal),
             url: 'https://open.spotify.com/playlist/' + encodeURIComponent(p.id),

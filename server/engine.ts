@@ -1,3 +1,5 @@
+import { rules, matchKey, type Profile } from '../src/rules'
+import { libraryList, norm } from '../src/sync'
 import { randomUUID } from 'node:crypto'
 import {
   apply,
@@ -22,7 +24,7 @@ export function readOptions(value: Options): Options {
     value.categories.some((c) => !defaultOptions.categories.includes(c))
   )
     throw Error('Choose a direction and at least one valid category.')
-  return { direction: value.direction, categories: [...new Set(value.categories)] }
+  return { ...rules(value), direction: value.direction, categories: [...new Set(value.categories)] }
 }
 export function exactOnly(plan: Plan): Selection {
   const selected: Selection = new Map()
@@ -83,9 +85,65 @@ export class Engine {
     this.busy = 'Updating accounts'
     try {
       await task()
+      delete this.state.memory
       this.preview = undefined
       if (!this.state.schedule.demo) this.pause()
       this.save()
+    } finally {
+      this.busy = ''
+    }
+  }
+  profile({ name, options, demo }: Profile, remove = false) {
+    this.assertIdle()
+    if (typeof name !== 'string' || !name.trim() || name.length > 70 || typeof demo !== 'boolean')
+      throw Error('Enter a short profile name.')
+    const list = (this.state.profiles || []).filter((p) => p.name !== name || p.demo !== demo)
+    if (!remove) list.push({ name, demo, options: readOptions(options) })
+    this.state.profiles = list
+    this.save()
+  }
+  async lists(demo: boolean) {
+    this.assertIdle()
+    this.assertMode(demo)
+    this.busy = 'Looking up playlists'
+    try {
+      const pair = this.providers(demo)
+      const get = async (s: 'spotify' | 'apple') =>
+        (await pair[s].read(['playlists'], this.report, new AbortController().signal)).playlists
+          .filter((p) => !p.readOnly && norm(p.name) !== norm(libraryList))
+          .map(({ name, id }) => ({ name, id }))
+      return { spotify: await get('spotify'), apple: await get('apple') }
+    } finally {
+      this.busy = ''
+    }
+  }
+  async search(id: string, key: string, query: string) {
+    this.assertIdle()
+    const p = this.preview,
+      c = p?.plan.changes[Number(key)]
+    if (
+      !p ||
+      p.id !== id ||
+      p.until <= this.now() ||
+      !c ||
+      c.key !== key ||
+      c.createOnly ||
+      typeof query !== 'string' ||
+      !query.trim() ||
+      query.length > 180
+    )
+      throw Error('Check your search or refresh this preview.')
+    this.busy = 'Looking up alternatives'
+    try {
+      const found = await p.pair[c.to].search(
+        { kind: c.source.kind, id: '', name: query.trim(), artist: '' },
+        new AbortController().signal,
+      )
+      for (const m of found)
+        if (m.kind === c.source.kind && m.id && !m.unavailable && !c.candidates.some((a) => a.id === m.id))
+          c.candidates.push(m)
+      if (c.candidates.length && c.status === 'skipped') c.status = 'review'
+      return c
     } finally {
       this.busy = ''
     }
@@ -131,7 +189,7 @@ export class Engine {
     this.busy = 'Reading libraries'
     this.preview = undefined
     try {
-      const plan = await scan(pair, clean, this.report, ctrl.signal)
+      const plan = await scan(pair, clean, this.report, ctrl.signal, this.state.memory?.[String(demo)])
       const id = randomUUID()
       this.preview = { id, plan, pair, options: clean, demo, until: this.now() + 1800000 }
       return { id, plan }
@@ -199,9 +257,23 @@ export class Engine {
     this.busy = 'Comparing libraries'
     try {
       const pair = approved?.pair || this.providers(demo)
-      const plan = approved?.plan || (await scan(pair, options, this.report, ctrl.signal))
+      const plan =
+        approved?.plan ||
+        (await scan(pair, options, this.report, ctrl.signal, this.state.memory?.[String(demo)]))
       entry.warnings = plan.warnings.length
       const selected = chosen || (mode === 'exact' ? exactOnly(plan) : new Map<string, number>())
+      if (!chosen && !demo) {
+        for (const c of plan.changes)
+          if (
+            (c.target.public && !options.allowPublic) ||
+            (c.target.listName && !c.target.listId && !options.allowNew)
+          )
+            selected.delete(c.key)
+        if (selected.size > (options.limit ?? 50)) {
+          selected.clear()
+          entry.warnings++
+        }
+      }
       entry.pending = plan.changes.length
       if (selected.size) {
         // Consume outstanding plans before the first write, also across crashes.
@@ -212,6 +284,14 @@ export class Engine {
           entry.count = count
           this.save()
         })
+        if (chosen) {
+          const saved = ((this.state.memory ??= {})[String(demo)] ??= {})
+          for (const [key, index] of chosen) {
+            const c = plan.changes[+key]
+            if (c.source.id && !c.createOnly && (index > 0 || c.status === 'review'))
+              saved[matchKey(c.to, c.source)] = c.candidates[index]
+          }
+        }
       }
       entry.pending = Math.max(0, entry.pending - entry.count)
     } catch (err) {

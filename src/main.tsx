@@ -25,6 +25,7 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import { Accounts, Modal, message } from './Accounts'
 import { Records, directions } from './Records'
+import { Controls } from './Controls'
 import { Review } from './Review'
 import { finishSpotify } from './auth'
 import { paired, call } from './local'
@@ -336,6 +337,14 @@ function App({
                 </button>
               ))}
             </section>
+            <Controls
+              key={String(demo)}
+              value={options}
+              update={setOptions}
+              demo={demo}
+              profiles={data.profiles}
+              refresh={refresh}
+            />
             <div className="actions">
               <span className="safety">
                 <ShieldCheck size={19} />
@@ -353,7 +362,13 @@ function App({
           </>
         )}
         {screen === 'review' && plan && (
-          <Review plan={plan} demo={demo} submit={submit} back={() => navigate('home')} />
+          <Review
+            id={previewId.current}
+            plan={plan}
+            demo={demo}
+            submit={submit}
+            back={() => navigate('home')}
+          />
         )}
         {busy && (
           <section className="panel empty" aria-live="polite">

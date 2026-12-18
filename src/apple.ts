@@ -94,6 +94,7 @@ export function appleProvider(api: Requester): Provider {
             lib.playlists.push({
               id: list.id,
               name: a.name,
+              public: a.isPublic !== false,
               readOnly,
               tracks: readOnly ? [] : await enrich(await tracks(list.id, signal), signal),
             })

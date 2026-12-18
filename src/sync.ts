@@ -1,7 +1,8 @@
+import { matchKey, type Memory, type Rules } from './rules'
 export type Service = 'spotify' | 'apple'
 export type Category = 'favorites' | 'playlists' | 'albums' | 'songs'
 export type Direction = 'both' | Service // For a one-way sync this is the source.
-export type Options = { direction: Direction; categories: Category[] }
+export type Options = Rules & { direction: Direction; categories: Category[] }
 export const defaultOptions: Options = {
   direction: 'both',
   categories: ['favorites', 'playlists', 'albums', 'songs'],
@@ -28,7 +29,14 @@ export type Media = {
   count?: number
   favorite?: boolean
 }
-export type List = { id: string; name: string; tracks: Media[]; url?: string; readOnly?: boolean }
+export type List = {
+  id: string
+  name: string
+  tracks: Media[]
+  url?: string
+  public?: boolean
+  readOnly?: boolean
+}
 export type Library = {
   favorites: Media[]
   songs: Media[]
@@ -37,7 +45,13 @@ export type Library = {
   warnings: string[]
   canSeparateFavorites?: boolean
 }
-export type Target = { category: Category; listName?: string; listId?: string; fingerprint?: string }
+export type Target = {
+  public?: boolean
+  category: Category
+  listName?: string
+  listId?: string
+  fingerprint?: string
+}
 export type Change = {
   key: string
   to: Service
@@ -91,8 +105,8 @@ function index(items: Media[]) {
   return (m: Media, sameService = false) =>
     Boolean(
       (sameService && m.id && ids.has(m.id)) ||
-        (code(m) && codes.has(code(m))) ||
-        names.get(metadata(m))?.some((t) => (!code(m) || !code(t)) && versionsAgree(m, t)),
+      (code(m) && codes.has(code(m))) ||
+      names.get(metadata(m))?.some((t) => (!code(m) || !code(t)) && versionsAgree(m, t)),
     )
 }
 
@@ -133,7 +147,13 @@ export function match(
   return { status: 'review', candidates, reason: 'Check the edition or artist' }
 }
 
-export async function scan(pair: Pair, options: Options, report: Report, signal: AbortSignal) {
+export async function scan(
+  pair: Pair,
+  options: Options,
+  report: Report,
+  signal: AbortSignal,
+  memory: Memory = {},
+) {
   const wanted = new Set(options.categories)
   const [apple, spotify] = await Promise.all([
     pair.apple.read(options.categories, report, signal),
@@ -144,11 +164,15 @@ export async function scan(pair: Pair, options: Options, report: Report, signal:
   const changes: Change[] = []
   const cache = new Map<string, Media[]>()
   let present = 0
-  const directions: Service[] = options.direction === 'both' ? ['spotify', 'apple'] : [options.direction]
+  const directions: Service[] = ['spotify', 'apple']
   for (const from of directions) {
     const to = opposite(from),
       src = libraries[from],
       dest = libraries[to]
+    const permits = (category: Category, override?: Direction | 'off') => {
+      const d = override ?? options.directions?.[category] ?? options.direction
+      return wanted.has(category) && (d === 'both' || d === from)
+    }
     const compare = async (items: Media[], existing: Media[], target: Target) => {
       const contains = index(existing)
       const seen = new Set<string>()
@@ -177,7 +201,17 @@ export async function scan(pair: Pair, options: Options, report: Report, signal:
         }
         const cacheKey = to + ':' + source.kind + ':' + source.id
         if (!cache.has(cacheKey)) cache.set(cacheKey, await pair[to].search(source, signal))
+        const remembered = memory[matchKey(to, source)]
         const decision = match(source, cache.get(cacheKey)!)
+        if (remembered && !source.partial) {
+          if (contains(remembered, true)) {
+            present++
+            continue
+          }
+          decision.candidates = [remembered, ...decision.candidates.filter((c) => c.id !== remembered.id)]
+          decision.status = 'ready'
+          decision.reason = 'Your saved match'
+        }
         const choice = decision.candidates[0]
         if (
           decision.status === 'ready' &&
@@ -199,9 +233,9 @@ export async function scan(pair: Pair, options: Options, report: Report, signal:
         changes.push({ ...base, ...decision })
       }
     }
-    if (wanted.has('favorites')) await compare(src.favorites, dest.favorites, { category: 'favorites' })
-    if (wanted.has('albums')) await compare(src.albums, dest.albums, { category: 'albums' })
-    if (wanted.has('songs')) {
+    if (permits('favorites')) await compare(src.favorites, dest.favorites, { category: 'favorites' })
+    if (permits('albums')) await compare(src.albums, dest.albums, { category: 'albums' })
+    if (permits('songs')) {
       const reserved = spotify.playlists.filter((p) => norm(p.name) === norm(libraryList))
       if (reserved.length > 1 || reserved[0]?.readOnly) {
         warnings.push('Library songs skipped. The reserved Spotify playlist has a duplicate or is read-only.')
@@ -214,6 +248,7 @@ export async function scan(pair: Pair, options: Options, report: Report, signal:
           {
             category: 'songs',
             listName: libraryList,
+            public: list?.public,
             listId: list?.id,
             fingerprint: fingerprint(list?.tracks || []),
           },
@@ -224,7 +259,19 @@ export async function scan(pair: Pair, options: Options, report: Report, signal:
     if (wanted.has('playlists')) {
       for (const p of src.playlists) {
         if (p.readOnly || norm(p.name) === norm(libraryList)) continue
-        const matches = dest.playlists.filter((d) => norm(d.name) === norm(p.name))
+        const route = options.routes?.find((r) => r[from] === p.id)
+        if (!permits('playlists', route?.direction) || (!route && options.onlyLinked)) continue
+        const pairedId = route?.[to]
+        const matches = dest.playlists.filter((d) =>
+          pairedId ? d.id === pairedId : norm(d.name) === norm(p.name),
+        )
+        if (
+          (pairedId && !matches.length) ||
+          matches.some((d) => options.routes?.some((r) => r !== route && r[to] === d.id))
+        ) {
+          warnings.push('Check the saved pairing for ' + p.name)
+          continue
+        }
         if (
           !norm(p.name) ||
           matches.length > 1 ||
@@ -239,7 +286,8 @@ export async function scan(pair: Pair, options: Options, report: Report, signal:
         const list = matches[0]
         const target: Target = {
           category: 'playlists',
-          listName: p.name,
+          listName: list?.name ?? p.name,
+          public: list?.public,
           listId: list?.id,
           fingerprint: fingerprint(list?.tracks || []),
         }
