@@ -1,15 +1,13 @@
-# Twinspin Local 1.2.0 · Local sign-in and Spotify Business review
+# Twinspin Local 1.3.0 · Local desktop preview and more import formats
 
-Twinspin now offers three Spotify paths. **Standard sign-in is disabled in this build.** It needs Spotify Business approval and a future configured release. Advanced connects your authorized developer app. Import my data works without a developer app. A Free listener without an invitation still needs fresh exports and manual changes on Spotify.
+Open **Connect accounts** and select either Spotify plan to try **Spicetify** with sample music. Preview both directions, merge four exact matches, verify the result and simulate going offline. The local connector checks availability and capabilities before each operation.
 
-Live sign-in uses a host-generated PKCE challenge, a check of actual Spotify access and separate choices for artist follows and cover uploads. Renew connections created in this version with the same Spotify account to keep profiles and schedules. Disconnecting Spotify erases the linked local history, profiles, jobs, snapshots and matches. Export important backups first. Sync remains additive by default.
+**Live Spicetify access remains unavailable.** No extension is installed and no request has been sent. The [permission inquiry](https://github.com/raghav2005/twinspin-local/blob/v1.3.0/docs/spotify/SPICETIFY-REQUEST.md) explains the proposed scope.
 
-Read the [privacy notice](https://github.com/raghav2005/twinspin-local/blob/v1.2.0/PRIVACY.md), [user terms](https://github.com/raghav2005/twinspin-local/blob/v1.2.0/TERMS.md) and [upgrade guide](https://github.com/raghav2005/twinspin-local/blob/v1.2.0/docs/LOCAL.md#upgrading-to-120) before installing.
+Import existing Data Porter music JSON or Exportify track and album CSVs. Review file roles and counts before saving. Imports remain read-only on Spotify and preview-only for schedules. Live sign-in rules are unchanged. Removals remain off by default.
 
-- **Twinspin-v1.2.0-arm64.dmg** includes the Apple silicon app and Node. It is ad-hoc signed without notarization.
-- **twinspin-local-v1.2.0.zip** is the portable application for Node 22.12 or later.
-- **twinspin-spotify-review-v1.2.0.zip** contains the [application materials](https://github.com/raghav2005/twinspin-local/blob/v1.2.0/docs/spotify/README.md), eight screenshots and a demo recording. No submission has been made. Each archive has a separate SHA-256 checksum.
+Download **Twinspin-v1.3.0-arm64.dmg** for Apple silicon (ad-hoc signed without notarization), **twinspin-local-v1.3.0.zip** for Node 22.12+ or **twinspin-spotify-review-v1.3.0.zip** for documentation, the unsent permission request and demo evidence. Each download has a SHA-256 file.
 
-Automated verification uses isolated test workers and simulated provider responses. The included walkthrough shows the demo. Live eligibility, real library writes and device downloads require separate authorized checks.
+Verification uses isolated workers and simulated music providers. Live account access, physical iPhone operation and device downloads require separate checks.
 
-[Full guide](https://github.com/raghav2005/twinspin-local/blob/v1.2.0/docs/GUIDE.md) · [Setup](https://github.com/raghav2005/twinspin-local/blob/v1.2.0/docs/LOCAL.md)
+[Installation and upgrades](https://github.com/raghav2005/twinspin-local/blob/v1.3.0/docs/LOCAL.md) · [Guide](https://github.com/raghav2005/twinspin-local/blob/v1.3.0/docs/GUIDE.md) · [Credits](https://github.com/raghav2005/twinspin-local/blob/v1.3.0/CREDITS.md)

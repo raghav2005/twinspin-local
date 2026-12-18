@@ -1,14 +1,14 @@
 # Reviewer walkthrough
 
-**Public test build v1.2.0** runs on the reviewer’s own computer. No account, subscription, hosted test site or provider password is needed to reproduce the demo. The sample workflow is not evidence of live Spotify authorization. Standard sign-in remains disabled pending approval.
+**Public test build v1.3.0** runs on the reviewer’s own computer. No account, subscription, hosted test site or provider password is needed to reproduce the demo. The sample workflow is not evidence of live Spotify authorization. Standard sign-in remains disabled pending approval.
 
-[Watch or download the 24-second demo](evidence/demo.webm) · [Download the app](https://github.com/raghav2005/twinspin-local/releases/tag/v1.2.0) · [Source at this version](https://github.com/raghav2005/twinspin-local/tree/v1.2.0)
+[Watch or download the demo](evidence/demo.webm) · [Download the app](https://github.com/raghav2005/twinspin-local/releases/tag/v1.3.0) · [Source at this version](https://github.com/raghav2005/twinspin-local/tree/v1.3.0)
 
 ## Reproduce the recording
 
 1. Download the compiled application ZIP and matching checksum. Verify it, unpack it, open a terminal in the extracted folder and run `npm start` with Node 22.12 or later. Alternatively, use the Apple silicon DMG or [build the source](../../README.md). Use a fresh OS account or a separate test directory if you already run Twinspin.
 2. Open `http://127.0.0.1:4783/` and pair with the printed code. Keep it private. The recording begins after pairing. Check the Demo mode label and the two-way direction.
-3. Choose **Connect accounts → No, Spotify Free**. Standard is unavailable. The file route and Advanced route remain visible. Choose Advanced to inspect the loopback callback, optional permissions, privacy notice, user terms and transfer choice. Leave the credentials blank and close the dialog.
+3. Choose **Connect accounts → No, Spotify Free**. Standard is unavailable. The file route and Advanced route remain visible. Choose Spicetify, preview the sample merge, then merge four sample additions. This leaves both real accounts and the main demo unchanged. Choose Advanced to inspect the loopback callback, optional permissions, privacy notice, user terms and transfer choice. Leave the credentials blank and close the dialog.
 4. Choose **Preview sync**. This fixture has 20 proposals with 18 matched, one to review and one skipped. Inspect both destination labels. The matched items are preselected. The ambiguous item stays unselected unless you choose a version.
 5. Select **Review demo sync** and check the grouped destinations. Select **Run demo sync**. Expect 18 sample additions. Existing items stay in place. A new preview has no further preselected additions.
 6. Open **Schedule**. Check that the initial schedule is paused and preview-only is the default. For a safe job test, select demo libraries and preview only. Enable the schedule, choose Run now and inspect History. Pause it again.
@@ -20,6 +20,7 @@
 | --- | --- |
 | [01 · Home](evidence/01-home.png) | Two-way direction and the separate music categories |
 | [02 · Connection methods](evidence/02-methods.png) | Free choice, disabled Standard sign-in and file import |
+| [09 · Desktop simulator](evidence/09-connector.png) | Four verified additions in a disposable sample pair |
 | [03 · Permission choices](evidence/03-permissions.png) | Optional features, local notices and unchecked consent |
 | [04 · Preview](evidence/04-preview.png) | Matched, review and skipped states |
 | [05 · Confirmation](evidence/05-confirm.png) | Destination groups before the first write |

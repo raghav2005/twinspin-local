@@ -1,3 +1,4 @@
+import { musicDocument } from './imports'
 import { quoteCsv } from './archive'
 import { emptyLibrary, norm, type Library, type Media, type Provider, type Change } from './sync'
 
@@ -36,7 +37,7 @@ function spotifyId(uri: unknown, kind: string) {
 // Only retain music metadata. Do not trust links, recording codes or catalog matches from an export.
 export function parseSpotifyFiles(files: unknown, now = Date.now()): SpotifyImport {
   if (!Array.isArray(files) || !files.length || files.length > 100)
-    throw Error('Choose up to 100 Spotify Account Data JSON files.')
+    throw Error('Choose up to 100 music files.')
   const library = emptyLibrary()
   let skipped = 0,
     hasLibrary = false,
@@ -84,11 +85,13 @@ export function parseSpotifyFiles(files: unknown, now = Date.now()): SpotifyImpo
   }
   const playlistIds = new Set<string>()
   for (const value of files) {
-    const file = object(value)
+    const file = musicDocument(value)
     const isLibrary = Array.isArray(file.tracks) || Array.isArray(file.albums) || Array.isArray(file.artists)
     if (isLibrary) {
       if (hasLibrary)
-        throw Error('Use one YourLibrary.json per import. Choose all playlist parts from the same export.')
+        throw Error(
+          'Use one YourLibrary.json or other saved library per import. Choose playlist parts from the same export.',
+        )
       hasLibrary = true
       library.favorites = collect(file.tracks, 'song')
       library.albums = collect(file.albums, 'album')
@@ -142,11 +145,9 @@ export function parseSpotifyFiles(files: unknown, now = Date.now()): SpotifyImpo
     'Spotify is a saved copy. Check Spotify before saving items and import new files to refresh it.',
   )
   if (!hasLibrary)
-    library.warnings.push('No YourLibrary.json supplied. Spotify likes, albums and artists are unknown.')
+    library.warnings.push('No saved library supplied. Spotify likes, albums and artists are unknown.')
   if (!hasPlaylists)
-    library.warnings.push(
-      'No playlist contents supplied. Include all Playlist JSON files to compare playlists.',
-    )
+    library.warnings.push('No playlist contents supplied. Include playlist files to compare playlists.')
   if (skipped)
     library.warnings.push(skipped + ' unsupported entries skipped, including any podcasts and local tracks.')
   return { library, importedAt: now, skipped, hasLibrary, hasPlaylists }

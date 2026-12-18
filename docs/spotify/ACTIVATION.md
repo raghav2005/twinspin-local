@@ -1,6 +1,6 @@
 # Standard sign-in activation and rollback
 
-Use this runbook after Spotify grants the organization approval for this product, client, distribution method and feature set. A check passing locally is not an approval. The v1.2.0 public release has no shared client. Standard sign-in needs a later build.
+Use this runbook after Spotify grants the organization approval for this product, client, distribution method and feature set. A check passing locally is not an approval. The v1.3.0 public release has no shared client. Standard sign-in needs a later build.
 
 ## What the switch does
 
@@ -18,7 +18,7 @@ The identifier must be visible to the user’s OAuth client. Do not publish it u
 ## Prepare an approved release
 
 1. Retain the written decision privately. Match the dashboard identifier, requested scope set, approved features, registered redirect URI, operator, branding, support contact and notices. Confirm that the required service works with a direct public client. Verify review conditions against [the policy checklist](POLICY-REVIEW.md).
-2. Restrict any disallowed features in the worker and UI. Update the three connection choices as needed. Update notices with verified operator details. If terms change, update the version in `src/spotifyAccess.ts` and the smoke test. Review the handling of existing users and consent again.
+2. Restrict any disallowed features in the worker and UI. Update the connection choices as needed. Update notices with verified operator details. If terms change, update the version in `src/spotifyAccess.ts` and the smoke test. Review the handling of existing users and consent again.
 3. Set only the fields above. Run `npm ci` and `npm run spotify:check -- --ready`. The readiness check correctly exits with an error on the unconfigured public build. It validates the shape of the release configuration, not the state of Spotify’s dashboard.
 4. Run `npm run verify`, `npm run test:browser` and `WEBKIT=1 npm run test:browser`. Build the ZIP with `npm run package`, then the Mac image with `npm run mac` on Apple silicon. Record new evidence and regenerate the pack. See [testing instructions](../TESTING.md).
 5. Perform the separate [live validation](REVIEW.md#live-checks-to-complete-separately). Use Spotify Free and Premium accounts outside the Personal test allowlist only once authorized. Verify the app name and scopes on Spotify’s real consent screen. Check reauthorization with the same account and rejection of another account. Verify backups, disconnect cleanup, scope denial and expired access handling.

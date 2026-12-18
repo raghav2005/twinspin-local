@@ -2031,3 +2031,15 @@ details p {
 .pair-page .notices {
   width: min(100%, 430px);
 }
+
+.connector-preview {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  font-size: .9rem;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.connector-preview ul { padding-left: 18px; line-height: 1.7; margin-block: 10px; }
+.connector-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.connector-preview .text-btn { padding-inline: 0; }
+.connector-preview .connected { gap: 6px; flex-wrap: wrap; }

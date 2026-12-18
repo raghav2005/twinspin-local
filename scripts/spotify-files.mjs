@@ -8,6 +8,8 @@ export const reviewDocs = [
   'POLICY-REVIEW.md',
   'REVIEW.md',
   'ACTIVATION.md',
+  'SPICETIFY-REQUEST.md',
+  'evidence/09-connector.png',
   'evidence/01-home.png',
   'evidence/02-methods.png',
   'evidence/03-permissions.png',
@@ -29,4 +31,6 @@ export const sharedDocs = [
   'docs/GUIDE.md',
   'docs/ARCHITECTURE.md',
   'docs/TESTING.md',
+  'docs/CONNECTORS.md',
+  'CREDITS.md',
 ]

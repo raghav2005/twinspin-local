@@ -1,5 +1,7 @@
+import { ConnectorPreview } from './ConnectorPreview'
+import { decodeExports } from './imports'
 import { useMemo, useState } from 'react'
-import { ExternalLink, FileJson, KeyRound, Check, CircleUserRound } from 'lucide-react'
+import { ExternalLink, FileJson, KeyRound, Check, CircleUserRound, Plug } from 'lucide-react'
 import { Legal } from './Legal'
 import type { LiveMethod } from './spotifyAccess'
 import { callback, connectSpotify } from './auth'
@@ -26,8 +28,8 @@ function Counts({ data }: { data: Summary }) {
       <p>
         {count(data.playlists, 'playlist')} · {count(data.tracks, 'playlist track')} · {data.skipped} skipped
       </p>
-      {!data.hasLibrary && <p>Include YourLibrary.json to compare likes, albums and artists.</p>}
-      {!data.hasPlaylists && <p>Include Playlist files to compare playlist contents.</p>}
+      {!data.hasLibrary && <p>Include a library export to compare saved music.</p>}
+      {!data.hasPlaylists && <p>Include playlist files to compare playlist contents.</p>}
     </div>
   )
 }
@@ -80,7 +82,7 @@ function InspectFile({ data }: { data: SpotifyImport }) {
 }
 function ImportSpotify({ status, busy, run }: Omit<Props, 'copyLine'>) {
   const current = status.spotifyImport
-  const [pending, setPending] = useState<{ files: unknown[]; data: SpotifyImport }>()
+  const [pending, setPending] = useState<{ files: unknown[]; data: SpotifyImport; descriptions: string[] }>()
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   async function choose(files: File[]) {
@@ -90,16 +92,11 @@ function ImportSpotify({ status, busy, run }: Omit<Props, 'copyLine'>) {
     setReading(true)
     try {
       if (files.length > 100 || files.reduce((n, f) => n + f.size, 0) > 25 * 1024 * 1024)
-        throw Error('Choose up to 100 JSON files totaling 25 MB or less.')
-      const docs: unknown[] = []
-      for (const file of files) {
-        try {
-          docs.push(JSON.parse((await file.text()).replace(/^\uFEFF/, '')))
-        } catch {
-          throw Error('Cannot read ' + file.name + '. Unzip the download and select the JSON files inside.')
-        }
-      }
-      setPending({ files: docs, data: parseSpotifyFiles(docs) })
+        throw Error('Choose up to 100 music files totaling 25 MB or less.')
+      const { docs, descriptions } = decodeExports(
+        await Promise.all(files.map(async (file) => ({ name: file.name, text: await file.text() }))),
+      )
+      setPending({ files: docs, data: parseSpotifyFiles(docs), descriptions })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Check your Spotify files.')
     } finally {
@@ -137,6 +134,14 @@ function ImportSpotify({ status, busy, run }: Omit<Props, 'copyLine'>) {
         . Unzip the download. Select YourLibrary.json and all the Playlist JSON parts you want to copy
         together.
       </p>
+      <details>
+        <summary>Data Porter JSON or Exportify CSV</summary>
+        <p>
+          Choose an existing Data Porter music backup, or Exportify CSV files. Name your likes file
+          liked_songs.csv. Other track files become playlists named after the file. Album CSVs become saved
+          albums. Check the roles below before saving.
+        </p>
+      </details>
       <p>
         Preview Apple Music additions and get a Spotify checklist. Save those items in Spotify yourself.
         Import fresh files to pick up changes.
@@ -146,7 +151,7 @@ function ImportSpotify({ status, busy, run }: Omit<Props, 'copyLine'>) {
         <input
           type="file"
           multiple
-          accept=".json,application/json"
+          accept=".json,.csv,application/json,text/csv"
           disabled={reading || busy}
           onChange={(e) => {
             void choose(Array.from(e.target.files || []))
@@ -163,6 +168,11 @@ function ImportSpotify({ status, busy, run }: Omit<Props, 'copyLine'>) {
       {pending && (
         <div role="region" aria-label="Review Spotify import">
           <Counts data={importSummary(pending.data)} />
+          <div className="scrollbox">
+            {pending.descriptions.map((d, i) => (
+              <p key={i}>{d}</p>
+            ))}
+          </div>
           <InspectFile data={pending.data} />
           <p>
             Only import music you can copy. The local worker keeps music metadata in its encrypted vault.
@@ -187,7 +197,7 @@ export function SpotifySetup({ status, busy, run, copyLine }: Props) {
   const access = status.spotifyAccess
   const standard = !!access?.standardAvailable
   const defaultPath = (isFree?: boolean) => (standard ? 'standard' : isFree ? 'files' : 'advanced')
-  const [path, setPath] = useState<LiveMethod | 'files'>(() => defaultPath(choice))
+  const [path, setPath] = useState<LiveMethod | 'files' | 'spicetify'>(() => defaultPath(choice))
   const free = connected ? status.spotifyFree : choice
   function select(value: boolean) {
     if (connected)
@@ -294,8 +304,16 @@ export function SpotifySetup({ status, busy, run, copyLine }: Props) {
                 Import my data<small>Local files · Manual Spotify updates</small>
               </span>
             </button>
+            <button disabled={busy} aria-pressed={path === 'spicetify'} onClick={() => setPath('spicetify')}>
+              <Plug size={18} />
+              <span>
+                Spicetify<small>Desktop preview · Sample music only</small>
+              </span>
+            </button>
           </div>
-          {path === 'files' ? (
+          {path === 'spicetify' ? (
+            <ConnectorPreview files={() => setPath('files')} />
+          ) : path === 'files' ? (
             <ImportSpotify status={status} busy={busy} run={run} />
           ) : (
             <>

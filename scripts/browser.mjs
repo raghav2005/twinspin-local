@@ -57,6 +57,16 @@ try {
       assert.equal(await p.getByPlaceholder('32-character Spotify client ID').count(), 0)
       await check('plan')
       await btn('Yes, Premium').click()
+      const spice = p.getByRole('button', { name: /Spicetify/ })
+      await spice.click()
+      await btn('Preview sample merge').click()
+      await btn('Merge sample favorites').click()
+      await p.getByText('4 sample additions verified · 0 exact matches left').waitFor()
+      await check('desktop-connector')
+      await btn('Simulate offline').click()
+      await btn('Reconnect sample').click()
+      await btn('Merge sample favorites').waitFor()
+      await p.getByRole('button', { name: /Advanced sign-in/ }).click()
       const standardButton = p.getByRole('button', { name: /Standard sign-in/ })
       if (await standardButton.isEnabled()) await p.getByRole('button', { name: /Advanced sign-in/ }).click()
       else assert.equal(await standardButton.isDisabled(), true)
@@ -100,6 +110,8 @@ try {
       await p.getByText(/trusted Personal app/).waitFor()
       await p.getByPlaceholder('32-character Spotify client ID').waitFor()
       await p.getByRole('button', { name: /Import my data/ }).click()
+      await spice.click()
+      await btn('Import music files').click()
       await check('free')
       const upload = p.getByLabel('Choose Spotify files')
       const fixture = (name, data) => ({
@@ -107,6 +119,16 @@ try {
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(data)),
       })
+      await upload.setInputFiles({
+        name: 'liked_songs.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Track Name,Artist Name(s)\nTest,Duo'),
+      })
+      await p.getByText('liked_songs.csv → Liked Songs').waitFor()
+      await upload.setInputFiles(
+        fixture('backup.json', { library: { tracks: [{ name: 'Song', artist: 'Test' }] } }),
+      )
+      await p.getByText('backup.json · Data Porter').waitFor()
       await upload.setInputFiles(fixture('History.json', [{ other: true }]))
       await p
         .getByRole('alert')

@@ -60,13 +60,14 @@ export function csv(rows: Row[]) {
     ),
   ].join('\r\n')
 }
-export function parseCsv(data: string) {
+export function parseCsv(data: string, maxRows = 100000) {
   const rows: string[][] = []
   let row: string[] = [],
     value = '',
     quoted = false
   data = data.replace(/^\uFEFF/, '')
   for (let i = 0; i < data.length; i++) {
+    if (row.length > 256 || rows.length > maxRows + 1) throw Error('CSV exceeds the row or column limit.')
     const c = data[i]
     if (c === '"') {
       if (quoted && data[i + 1] === '"') {
@@ -85,6 +86,7 @@ export function parseCsv(data: string) {
   if (quoted) throw Error('Unclosed CSV quote.')
   if (value || row.length) rows.push([...row, value])
   const titles = rows.shift() || []
+  if (rows.length > maxRows || titles.length > 256) throw Error('CSV exceeds the row or column limit.')
   return rows.map((values) => Object.fromEntries(titles.map((t, i) => [t.trim(), values[i] ?? ''])))
 }
 export function importRows(data: string): Row[] {

@@ -3,6 +3,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { parseSpotifyFiles, importSummary } from '../src/free'
+import { simulateConnector } from './connector'
 import { version } from '../package.json'
 import { appleCredential } from './providers'
 import { SpotifyLogin } from './spotify-login'
@@ -117,6 +118,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
           '/api/spotify-begin',
           '/api/spotify-import',
           '/api/spotify-plan',
+          '/api/connector-demo',
           '/api/apple',
           '/api/disconnect',
           '/api/revoke',
@@ -128,6 +130,8 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
       )
         return respond(403, { error: 'Manage provider accounts on the host computer.' })
       switch (path) {
+        case '/api/connector-demo':
+          return respond(200, await simulateConnector(input.mode))
         case '/api/status':
           break
         case '/api/signout':

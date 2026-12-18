@@ -56,6 +56,7 @@ try {
   assert.equal((await fetch(origin + '/device.key')).status, 404)
   assert.equal((await fetch(origin + '/api/status')).status, 403)
   await request('status', {}, 401)
+  await request('connector-demo', { mode: 'preview' }, 401)
   await request('pair', { code }, 403, 'https://example.org')
   token = (await request('pair', { code })).token
   await request('pair', { code }, 400)
@@ -67,6 +68,12 @@ try {
   const auth = { method: 'standard', free: true, consent: '2026-12-18', transfer: true }
   await request('spotify-begin', { ...auth, transfer: false }, 400)
   if (!status.spotifyAccess.standardAvailable) await request('spotify-begin', auth, 400)
+  await request('spotify-begin', { ...auth, method: 'spicetify' }, 400)
+  await request('connector-demo', { mode: 'live' }, 400)
+  const simulation = await request('connector-demo', { mode: 'apply' })
+  assert.equal(simulation.verified, 4)
+  assert.equal(simulation.remaining, 0)
+  assert.deepEqual(await request('status'), status)
   const pending = await request('spotify-begin', { ...auth, method: 'advanced', client: 'a'.repeat(32) })
   const target = new URL(pending.url)
   assert.equal(target.origin, 'https://accounts.spotify.com')
@@ -141,6 +148,7 @@ try {
   await request('run', {}, 400)
   await request('signout')
   await request('status', {}, 401)
+  await request('connector-demo', { mode: 'preview' }, 401)
   console.log(
     'Passed local HTTP smoke test including pairing, Spotify import, restart, review, automatic sync and sign-out.',
   )

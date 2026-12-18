@@ -11,7 +11,8 @@ Twinspin Local is a personal desktop service with a React UI. Each installation 
 | `server/vault.ts` | Encrypt state, replace files atomically, expire codes and hash session tokens. |
 | `server/providers.ts` | Exchange Spotify PKCE codes, refresh access, retain rotated refresh tokens and supply Apple authorization headers. |
 | `src/spotify.ts`, `src/apple.ts`, `src/http.ts` | Read paginated libraries, search the catalog, verify playlists and write bounded batches. Only the corresponding provider API origin receives each set of headers. |
-| `src/SpotifySetup.tsx`, `src/free.ts` | Ask about Premium, preview Account Data, parse music metadata on the browser and worker, and generate the manual Spotify checklist. |
+| `server/connector.ts`, `src/ConnectorPreview.tsx` | Check the version, supported operations and availability of an in-process sample connector. [Contract and boundaries](CONNECTORS.md#connector-contract). |
+| `src/SpotifySetup.tsx`, `src/imports.ts`, `src/free.ts` | Ask about Premium, preview Account Data, parse music metadata on the browser and worker, and generate the manual Spotify checklist. |
 | `server/engine.ts`, `src/sync.ts` | Own scheduling, manual preview IDs, conservative matching, deduplication, selection and application. |
 | `src/main.tsx`, `src/Schedule.tsx`, `src/Review.tsx` | Render manual and background controls, review and recent outcomes. |
 

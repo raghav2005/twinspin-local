@@ -43,7 +43,7 @@ try {
     join(root, 'START-HERE.txt'),
     'Twinspin Local ' +
       version +
-      ' | Spotify Business application preparation\n\nStart with docs/spotify/README.md. Read docs/spotify/REVIEW.md for the demo.\nNo form has been submitted. Keep completed worksheets outside the public folder.\n',
+      ' | Spotify Business application preparation\n\nStart with docs/spotify/README.md. Read docs/spotify/REVIEW.md for the demo. See docs/spotify/SPICETIFY-REQUEST.md for a separate unsent inquiry.\nNo form has been submitted. Keep completed worksheets outside the public folder.\n',
   )
   writeFileSync(join(root, 'SHA256SUMS'), sums.join('\n') + '\n')
   const zip = join(out, base + '.zip')

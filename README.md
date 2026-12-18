@@ -6,11 +6,17 @@
 
 Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs a local web interface and a background worker. Use a browser on the host, or pair an iPhone on your private network. Each installation holds its own tokens. No Twinspin cloud account, hosted dashboard or remote scheduler is required. Online access is still needed for live sign-in, searches and transfers.
 
-**v1.2.0 status** · Standard sign-in is implemented but disabled. Spotify has not approved a shared Twinspin client. Advanced sign-in and file import work today under the conditions below. The application pack is ready for an eligible organization to complete and submit.
+**v1.3.0 status** · Standard sign-in is implemented but disabled. Spotify has not approved a shared Twinspin client. Advanced sign-in and file import work today under the conditions below. The application pack is ready for an eligible organization to complete and submit.
 
-[Watch the demo](docs/spotify/evidence/demo.webm) · [See the eight review screens](docs/spotify/REVIEW.md#captured-evidence) · [Compare the connection methods](#choose-your-spotify-plan)
+[Watch the demo](docs/spotify/evidence/demo.webm) · [See the nine review screens](docs/spotify/REVIEW.md#captured-evidence) · [Compare the connection methods](#choose-your-spotify-plan)
 
 ![Twinspin’s local two-way library preview with sample data](docs/spotify/evidence/01-home.png)
+
+## Desktop connector preview
+
+Try the two-way merge with sample data without signing in or installing an extension. Read the [simulation and import guide](docs/CONNECTORS.md) or the [unsent Spotify permission inquiry](docs/spotify/SPICETIFY-REQUEST.md). This build never connects to a modified Spotify client.
+
+Thanks to [Spicetify and WebNowPlaying](https://github.com/spicetify/cli), [Data Porter](https://github.com/Prog-Jacob/spicetify-apps/tree/main/apps/data-porter), [Exportify](https://github.com/watsonbox/exportify) and [Find Duplicates](https://github.com/Konsl/spicetify-extensions) for public examples and format references. [Full credits](CREDITS.md) list each contribution and bundled licenses.
 
 ## Start in five minutes with sample data
 
@@ -25,10 +31,11 @@ On the host, open **Connect accounts** and answer **Do you have Spotify Premium?
 
 | Spotify access | How to get started | What happens |
 | --- | --- | --- |
+| Spicetify, either plan | Choose **Spicetify → Preview sample merge**. | [Local simulation](docs/CONNECTORS.md) with sample favorites only. Live access is unavailable pending written permission. |
 | Standard, either plan | Available only in a future approved release. The user will sign in through Spotify without supplying their own client ID. | Intended to support live sync and scheduled additions, subject to Spotify’s approval. |
 | Premium | Choose **Yes, Premium → Advanced sign-in** and connect your Personal app. | Live two-way sync, optional scheduled additions and offline playlists for both services. |
 | Free with an invitation | Choose **No, Spotify Free → Advanced sign-in**. Enter the public client ID of a trusted app that has added you, then authorize your own account. | Live sync and schedules work as above. Only Apple Music prepares offline music. |
-| Free without an invitation, or anyone choosing files | Choose **No, Spotify Free → Import my data**. Select YourLibrary.json and the Playlist JSON files from [Spotify Account data](https://www.spotify.com/account/privacy/). | Review additions to Apple Music. Use the Spotify checklist or Spotify’s mobile import to finish the reverse direction. Scheduled comparisons are preview only. |
+| Free without an invitation, or anyone choosing files | Choose **No, Spotify Free → Import my data**. Choose [Spotify Account data](https://www.spotify.com/account/privacy/), Data Porter JSON or Exportify CSV. [Check file roles](docs/CONNECTORS.md#use-an-existing-local-backup). | Review additions to Apple Music. Use the Spotify checklist or Spotify’s mobile import to finish the reverse direction. Scheduled comparisons are preview only. |
 
 [Spotify’s Personal app rules](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai) require Premium for the owner of the developer app. The file route needs no Spotify developer app or Spotify subscription payment. Read the [Free setup guide](docs/LOCAL.md#spotify-free-without-an-invitation) for refresh, privacy and coverage limits.
 
@@ -36,7 +43,7 @@ On the host, open **Connect accounts** and answer **Do you have Spotify Premium?
 
 Read the permission summary and select the optional artist or image features you need. Agree to the user terms and authorize transfer of your metadata. Sign in on Spotify’s own page. The local worker exchanges the authorization code and checks access before saving a session. Connecting does not run a sync. A preview can send titles or recording IDs to the destination catalog. You decide whether to submit additions.
 
-For a connection made with v1.2.0, **Accounts → Renew Spotify access** checks the original account before replacing credentials and preserves your settings. The app warns when authorization approaches six months. Provider revocation can happen earlier. **Disconnect** clears live history, profiles, schedules, snapshots and match data. Save any exports you need before disconnecting. [Read the upgrade and recovery steps](docs/LOCAL.md#upgrading-to-120).
+For a connection made with v1.2.0 or later, **Accounts → Renew Spotify access** checks the original account before replacing credentials and preserves your settings. The app warns when authorization approaches six months. Provider revocation can happen earlier. **Disconnect** clears live history, profiles, schedules, snapshots and match data. Save any exports you need before disconnecting. [Read the upgrade and recovery steps](docs/LOCAL.md#upgrading-to-120).
 
 ## Merge every like and favorite
 
@@ -50,7 +57,7 @@ Download the matching DMG from [Releases](https://github.com/raghav2005/twinspin
 
 ## Portable ZIP or source checkout
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.2.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.3.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 

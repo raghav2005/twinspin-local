@@ -4,7 +4,11 @@
 
 Read the [privacy notice](../PRIVACY.md) and [user terms](../TERMS.md) before installing or signing in. These are available locally on the pairing and live sign-in screens. This release needs no hosted Twinspin service.
 
-## Upgrading to 1.2.0
+## Upgrading Twinspin
+
+<a id="upgrading-to-120"></a>
+
+Version 1.3.0 reads the existing vault without conversion. It adds a host-only [desktop simulation and JSON/CSV imports](CONNECTORS.md). No extra installation is needed.
 
 1. Export important backups. Pause live jobs, stop the foreground worker or quit the menu app. For a login service, follow [service management](#background-service). Use the same OS account and edition to retain the current vault.
 2. Verify the new download and replace the application files only. Keep the data folder and key. Switching from portable to the Mac app creates a separate vault. Start the worker and reload old browser tabs, including a paired iPhone.
@@ -24,9 +28,9 @@ For Docker, use the source checkout and the [Compose instructions](GUIDE.md#060-
 Download the versioned application ZIP and its adjacent checksum from [GitHub Releases](https://github.com/raghav2005/twinspin-local/releases). On macOS, verify both files from their download folder before unpacking.
 
 ```sh
-shasum -a 256 -c twinspin-local-v1.2.0.zip.sha256
-unzip twinspin-local-v1.2.0.zip
-cd twinspin-local-v1.2.0
+shasum -a 256 -c twinspin-local-v1.3.0.zip.sha256
+unzip twinspin-local-v1.3.0.zip
+cd twinspin-local-v1.3.0
 npm start
 ```
 
@@ -42,9 +46,13 @@ Choose a Spotify source and authorize Apple Music in a browser on the host. The 
 
 Open **Connect accounts** on the computer and answer **Do you have Spotify Premium?** The choice adjusts setup and offline guidance. Spotify decides which operations your authorization allows. Existing connections keep working. You can change a connected account’s plan under Accounts. To change between a file and a live connection, export important backups first and choose **Remove import** or **Disconnect**.
 
+### Spicetify and third-party backups
+
+Choose **Spicetify** for a local sample merge on either plan. For existing Data Porter JSON or Exportify CSV files choose **Import my data**. See [supported fields, filename rules and preview limitations](CONNECTORS.md).
+
 ### Standard sign-in
 
-This option is intentionally unavailable in the public 1.2.0 release. A Spotify Business approval and a new build are required. There is no invitation-free live connection in this version. If an approved release becomes available, verify the operator and contact shown in Accounts, then choose Standard and follow the live authorization steps. Standard is intended to store only the operational records needed for scheduling and to keep detailed reviews in worker memory. Export any needed snapshot promptly.
+This option is intentionally unavailable in the current public release. A Spotify Business approval and a new build are required. There is no invitation-free live connection in this version. If an approved release becomes available, verify the operator and contact shown in Accounts, then choose Standard and follow the live authorization steps. Standard is intended to store only the operational records needed for scheduling and to keep detailed reviews in worker memory. Export any needed snapshot promptly.
 
 ### Authorize a live connection
 
@@ -56,7 +64,7 @@ Read the two local notices, agree to the user terms and authorize metadata trans
 
 1. Choose **No, Spotify Free → Import my data**. Request **Account data** in [Spotify privacy settings](https://www.spotify.com/account/privacy/). Spotify prepares the package separately. See [what the download contains](https://support.spotify.com/article/understanding-your-data/).
 2. Unzip it on the host. Choose **YourLibrary.json** and all relevant **Playlist** JSON files together, such as Playlist1.json and Playlist2.json. Use one export at a time. The picker accepts up to 100 files, 25 MB combined and 100,000 entries. Leave out identity, payment and search records. Use streaming history separately in **Library → Your year in music**.
-3. Check the counts. **Browse music & export CSV** lets you inspect the files before saving. Choose **Import Spotify data** to save music metadata in the local encrypted vault. The original download stays on your computer. The worker receives the selected JSON over loopback and retains only supported fields. Paired devices can view imported music. Only import playlists you have permission to copy. The files may include saved playlists as well as your own.
+3. Check the counts. **Browse music & export CSV** lets you inspect the files before saving. Choose **Import Spotify data** to save music metadata in the local encrypted vault. The original download stays on your computer. The worker receives the selected music collections over loopback and retains only supported fields. Paired devices can view imported music. Only import playlists you have permission to copy. The files may include saved playlists as well as your own.
 4. Authorize Apple Music as described below and choose **Use my libraries → Preview sync**. Liked songs, saved albums, artists and playlist songs are available when supplied. Twinspin skips local tracks and podcast entries. Files can lack recording IDs, explicit flags, versions, dates and ownership information. Title and artist comparisons can combine different editions. Check the proposed Apple catalog matches, especially when an album has multiple versions. Date filters skip undated items. Confirm only the additions you want.
 5. **In Spotify** lists actions for the other direction. Open the links to like songs, save albums, follow artists or add tracks to the named playlists. **Download Spotify checklist** saves a local CSV with the actions and links. These items never count as confirmed Spotify writes. For a batch transfer, Spotify’s [optional mobile importer](https://support.spotify.com/article/importing-your-playlists-to-spotify/) can take Apple Music tracks or playlists through **Your Library → Import your music from other apps** where available. This is a separate TuneMyMusic authorization outside Twinspin. Check editions and Liked Songs afterwards.
 6. Use **Accounts → Refresh Spotify files** with a fresh, complete set to reflect new saves. The date shown is when you imported the copy. The data can be older. Omitted collections are unknown, so verify Spotify before acting on the checklist. **Replace Spotify import** replaces the entire local copy. Replacing or removing it pauses live schedules, clears live snapshots, remembered matches and pending reviews, and revokes the Shortcut key. Export important backups first. Neither action removes music from either service.
@@ -132,7 +140,7 @@ For a complete uninstall, pause, disconnect both services, sign out all browsers
 
 ## Troubleshooting
 
-- **Standard unavailable** is expected in v1.2.0. Choose Advanced if eligible or use files. A Spotify Premium subscription by itself does not activate Standard.
+- **Standard unavailable** is expected in this build. Choose Advanced if eligible or use files. A Spotify Premium subscription by itself does not activate Standard.
 - **Sign-in could not be verified** means the worker restarted, another login replaced the attempt, the initiating browser changed or ten minutes passed. Return to the paired host page and start again. Never paste an authorization URL or code into an issue.
 - **Spotify denied access** can mean a missing invitation, an inactive app owner subscription, revoked access or missing scope. Check the registration and consent screen, then try again. OAuth redirection alone does not prove API access.
 - **Different Spotify account** means renewal protected the existing library. Choose the original identity on Spotify’s page. To change users deliberately, export what you need and disconnect first.

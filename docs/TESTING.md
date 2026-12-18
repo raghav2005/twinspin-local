@@ -24,6 +24,12 @@ The browser suite exercises Premium and Free onboarding, pairing, the offline pr
 - `npm run spotify:evidence` uses a temporary application directory, Chrome and Playwright’s video encoder. Install the encoder with `npx playwright install ffmpeg` when needed. The script rejects nonlocal browser requests and records a synthetic walkthrough after pairing. Review the generated images, video and any displayed fields manually.
 - `npm run spotify:pack` checks that the allowlisted documents and evidence are present, detects absent relative document targets, rejects common secret patterns and verifies the extracted contents byte for byte. In the extracted folder run `shasum -a 256 -c SHA256SUMS`. The outer ZIP checksum is published next to the release. Never include applicant verification material.
 
+## v1.3.0 desktop and imports
+
+Run the suite or use `node --import tsx --test tests/connector.test.ts`. The fixtures include quoted CSV fields, alternate file roles, Data Porter nested collections, unrelated profile sections, duplicate IDs, local tracks, excessive inputs, unsupported interfaces, a cancelled read and an offline connector. The sample starts fresh on every request. The test forbids external network access, verifies four exact additions and requires zero remaining exact additions on rescan.
+
+The packaged worker rejects unpaired calls, a live simulation mode and Spicetify as an OAuth method. A paired phone cannot use the simulation route. Browser tests select the new setup option on both plans and exercise merge, offline, reconnect and both new import previews. This is a test of Twinspin’s connector contract only. It does not establish permission or compatibility with Spotify Desktop.
+
 ## Optional real-device validation
 
 1. Review both provider dashboards, sign in locally and check that the visible account pair is the intended one. Keep schedules paused.
