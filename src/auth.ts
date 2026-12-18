@@ -23,7 +23,7 @@ export async function connectSpotify(client: string) {
     code_challenge_method: 'S256',
     code_challenge: challenge,
     scope:
-      'user-library-read user-library-modify playlist-read-private playlist-modify-private playlist-modify-public',
+      'user-follow-read user-follow-modify user-library-read user-library-modify playlist-read-private playlist-modify-private playlist-modify-public',
   })
   location.assign('https://accounts.spotify.com/authorize?' + params)
 }

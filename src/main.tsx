@@ -38,6 +38,8 @@ const layout = [
   ['favorites', Heart, 'Spotify Liked Songs and Apple Music Favorite Songs'],
   ['playlists', ListMusic, 'Personal playlists and their tracks'],
   ['albums', Disc3, 'Saved albums in both libraries'],
+  ['artists', Heart, 'Review artist follows and favorites'],
+  ['favoriteAlbums', Disc3, 'Apple favorites to saved Spotify albums'],
   ['songs', Music2, 'Apple library songs and a separate Spotify playlist'],
 ] as const
 type Screen = 'home' | 'history' | 'schedule' | 'reading' | 'review' | 'writing' | 'result'
@@ -310,11 +312,11 @@ function App({
                   onClick={() =>
                     setOptions({
                       ...options,
-                      categories: options.categories.length === 4 ? [] : defaultOptions.categories,
+                      categories: options.categories.length === layout.length ? [] : layout.map((l) => l[0]),
                     })
                   }
                 >
-                  {options.categories.length === 4 ? 'Deselect all' : 'Select all'}
+                  {options.categories.length === layout.length ? 'Deselect all' : 'Select all'}
                 </button>
               </div>
               {layout.map(([id, Icon, desc]) => (

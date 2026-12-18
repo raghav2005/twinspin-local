@@ -6,7 +6,7 @@ Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs
 
 ## Start in three steps
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.3.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.4.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 
@@ -53,6 +53,8 @@ See the [version guide](docs/GUIDE.md) for profiles, playlist rules and safety s
 | Liked Songs & Favorites | Spotify Liked Songs and Apple Favorite Songs. Incomplete Apple favorite data triggers a warning. |
 | Playlists | Personal playlists with unique normalized names. Create missing lists privately and append missing recordings in source order. Existing lists retain their visibility. |
 | Albums | Saved Spotify albums and Apple library albums. Partial Apple albums require a decision before saving a whole release. |
+| Artists and favorite albums | Opt in to artist follow and favorite matching. Apple favorite albums can become Spotify saves. |
+| Offline favorites | Enable under Profiles & sync rules to build private playlists for the native apps’ Download buttons. |
 | Library songs | Ordinary Apple songs use a dedicated Spotify playlist called **Twinspin · Library Songs**, separate from likes. Songs you add to that playlist can flow back to Apple. |
 
 Two-way sync is the default. Either service can also be the sole source. Twinspin only adds items. It never propagates deletions or reorders playlists. A two-way run can therefore restore something removed from one side. Review the first sync carefully, especially if two unrelated playlists share a name. Apple and Spotify can apply changes asynchronously.

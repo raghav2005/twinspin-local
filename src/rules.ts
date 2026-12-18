@@ -1,6 +1,7 @@
+import { filterOptions, type Filter } from './filters'
 import { categories, type Category, type Direction, type Media, type Options, type Service } from './sync'
 export type Route = { apple?: string; spotify?: string; direction: Direction | 'off' }
-export type Rules = {
+export type Rules = Filter & {
   routes?: Route[]
   onlyLinked?: boolean
   directions?: Partial<Record<Category, Direction>>
@@ -46,6 +47,7 @@ export function rules(o: Options): Rules {
   if (o.limit !== undefined && (!Number.isInteger(o.limit) || o.limit < 1 || o.limit > 5000))
     throw Error('Set an automatic limit between 1 and 5000.')
   return {
+    ...filterOptions(o),
     routes: o.routes?.map(({ apple, spotify, direction }) => ({ apple, spotify, direction })),
     directions: o.directions,
     onlyLinked: o.onlyLinked === true,

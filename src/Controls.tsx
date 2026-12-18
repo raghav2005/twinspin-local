@@ -1,3 +1,4 @@
+import { kinds } from './filters'
 import { useState } from 'react'
 import { call } from './local'
 import { directions } from './Records'
@@ -161,6 +162,99 @@ export function Controls({
           )}
         </>
       )}
+      <h3>Filters & smart playlists</h3>
+      <div className="grid-tools">
+        <label>
+          Added in last N days
+          <input
+            type="number"
+            min="0"
+            placeholder="All time"
+            value={o.days ?? ''}
+            onChange={(e) => patch({ days: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          From
+          <input type="date" value={o.after || ''} onChange={(e) => patch({ after: e.target.value })} />
+        </label>
+        <label>
+          Through
+          <input type="date" value={o.before || ''} onChange={(e) => patch({ before: e.target.value })} />
+        </label>
+        <label>
+          Exclude artists
+          <textarea
+            placeholder="One name per line"
+            value={o.excludeArtists || ''}
+            onChange={(e) => patch({ excludeArtists: e.target.value })}
+          />
+        </label>
+        <label>
+          Exclude songs or albums
+          <textarea
+            placeholder="One title per line"
+            value={o.excludeTitles || ''}
+            onChange={(e) => patch({ excludeTitles: e.target.value })}
+          />
+        </label>
+        <label>
+          Smart favorites playlist
+          <input
+            placeholder="Optional name"
+            value={o.smart || ''}
+            onChange={(e) => patch({ smart: e.target.value })}
+          />
+        </label>
+      </div>
+      <p>Date filters skip unknown dates. Leave formats unchecked to include all releases.</p>
+      <div className="flex">
+        {kinds.map((k) => (
+          <label key={k}>
+            <input
+              type="checkbox"
+              checked={o.formats?.includes(k) || false}
+              onChange={(e) =>
+                patch({
+                  formats: e.target.checked ? [...(o.formats || []), k] : o.formats?.filter((i) => i !== k),
+                })
+              }
+            />{' '}
+            {k}
+          </label>
+        ))}
+      </div>
+      <label>
+        <input type="checkbox" checked={!!o.clean} onChange={(e) => patch({ clean: e.target.checked })} />{' '}
+        Exclude explicit recordings
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={!!o.metadata}
+          onChange={(e) => patch({ metadata: e.target.checked })}
+        />{' '}
+        Copy descriptions when creating playlists
+      </label>
+      <label>
+        <input type="checkbox" checked={!!o.offline} onChange={(e) => patch({ offline: e.target.checked })} />{' '}
+        Prepare offline favorites on both services
+      </label>
+      <p>
+        Both smart lists add matching favorites from both accounts. In each music app, open Twinspin · Offline
+        favorites and choose Download on each device.{' '}
+        <a href="https://support.spotify.com/article/listen-offline/" target="_blank" rel="noreferrer">
+          Spotify
+        </a>{' '}
+        ·{' '}
+        <a
+          href="https://support.apple.com/guide/iphone/add-music-and-listen-offline-iph0cff2d191/ios"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Apple Music
+        </a>
+      </p>
       <h3>Live automatic additions</h3>
       <label>
         Hold for review above{' '}

@@ -33,6 +33,8 @@ export function demoPair(): Pair {
         name,
         artist,
         kind: i >= 16 && i < 20 ? 'album' : 'song',
+        favorite: i === 19 && !s.startsWith('spotify'),
+        added: new Date(1704067200000 + i * 86400000).toISOString(),
         ms: i >= 16 ? undefined : (165 + 7 * i) * 1000,
         code: 'DEMO' + i,
         unavailable: i === 22,
@@ -45,6 +47,7 @@ export function demoPair(): Pair {
     const lib: Library = {
       ...emptyLibrary(),
       favorites: spotify ? pick(1, 2, 3, 4, 5, 20) : pick(1, 2, 3, 6, 7),
+      favoriteAlbums: spotify ? [] : pick(19),
       albums: spotify ? pick(16, 17, 18) : pick(16, 18, 19),
       songs: spotify ? [] : pick(1, 2, 3, 6, 7, 8, 9, 10, 22),
       playlists: [
@@ -72,7 +75,8 @@ export function demoPair(): Pair {
             lib.playlists.push(list)
           }
           list.tracks.push(...items)
-        } else if (target.category !== 'playlists') lib[target.category].push(...items)
+        } else if (target.category !== 'playlists')
+          lib[target.category === 'favoriteAlbums' ? 'albums' : target.category].push(...items)
         progress(items.length || 1)
       },
     }

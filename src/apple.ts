@@ -1,3 +1,4 @@
+import { format } from './filters'
 import { chunks, pages, type Requester } from './http'
 import { code, emptyLibrary, fingerprint, norm, type Media, type Provider } from './sync'
 
@@ -5,7 +6,7 @@ const catalog = (row: any) => row?.relationships?.catalog?.data?.[0]
 const catalogId = (row: any) =>
   catalog(row)?.id ||
   row?.attributes?.playParams?.catalogId ||
-  (['songs', 'albums'].includes(row?.type) ? row.id : undefined)
+  (['songs', 'albums', 'artists'].includes(row?.type) ? row.id : undefined)
 const favorite = (row: any) => row?.attributes?.inFavorites ?? catalog(row)?.attributes?.inFavorites
 const safeAppleLink = (url?: string) => (url?.startsWith('https://music.apple.com/') ? url : undefined)
 export function appleMedia(row: any): Media {
@@ -17,7 +18,14 @@ export function appleMedia(row: any): Media {
     id: id || row?.id || '',
     name: item.name || local.name || 'Unavailable track',
     artist: item.artistName || local.artistName || 'Unknown artist',
-    kind: album ? 'album' : 'song',
+    added: local.dateAdded,
+    format: format(
+      item.name || '',
+      item.isCompilation ? 'compilation' : item.isSingle ? 'single' : undefined,
+      item.trackCount,
+    ),
+    art: item.artwork?.url?.replace('{w}', '96').replace('{h}', '96'),
+    kind: row.type?.endsWith('artists') ? 'artist' : album ? 'album' : 'song',
     code: album ? item.upc : item.isrc,
     ms: item.durationInMillis,
     favorite: favorite(row),
@@ -28,7 +36,11 @@ export function appleMedia(row: any): Media {
       row.type === 'library-albums' &&
       (!catalog(row)?.attributes?.trackCount || local.trackCount !== item.trackCount),
     url: safeAppleLink(item.url),
-    unavailable: !id || !['songs', 'library-songs', 'albums', 'library-albums'].includes(row?.type),
+    unavailable:
+      !id ||
+      !['songs', 'library-songs', 'albums', 'library-albums', 'artists', 'library-artists'].includes(
+        row?.type,
+      ),
   }
 }
 
@@ -74,11 +86,24 @@ export function appleProvider(api: Requester): Provider {
         lib.favorites = rows.filter(favorite).map(appleMedia)
         favoriteMetadata = rows.some((r) => typeof favorite(r) === 'boolean')
       }
-      if (categories.includes('albums')) {
+      if (categories.includes('artists')) {
+        const rows = await pages(api, '/v1/me/library/artists?include=catalog&limit=100', 'data', signal)
+        lib.artists = rows.filter(favorite).map(appleMedia)
+        if (rows.length && !rows.some((r) => typeof favorite(r) === 'boolean'))
+          lib.warnings.push('Apple artist favorite flags unavailable. Outbound artist sync skipped.')
+      }
+      if (categories.includes('albums') || categories.includes('favoriteAlbums')) {
         lib.albums = (
           await pages(api, '/v1/me/library/albums?include=catalog&limit=100', 'data', signal)
         ).map(appleMedia)
       }
+      lib.favoriteAlbums = lib.albums.filter((m) => m.favorite)
+      if (
+        categories.includes('favoriteAlbums') &&
+        lib.albums.length &&
+        !lib.albums.some((m) => m.favorite !== undefined)
+      )
+        lib.warnings.push('Apple album favorite flags unavailable.')
       if (wantSongs || categories.includes('playlists')) {
         let foundFavorites = false
         for (const list of await lists(signal)) {
@@ -94,6 +119,7 @@ export function appleProvider(api: Requester): Provider {
             lib.playlists.push({
               id: list.id,
               name: a.name,
+              description: a.description?.standard ?? a.description?.short,
               public: a.isPublic !== false,
               readOnly,
               tracks: readOnly ? [] : await enrich(await tracks(list.id, signal), signal),
@@ -112,7 +138,7 @@ export function appleProvider(api: Requester): Provider {
       return lib
     },
     async search(m, signal) {
-      const type = m.kind === 'song' ? 'songs' : 'albums'
+      const type = m.kind === 'artist' ? 'artists' : m.kind === 'song' ? 'songs' : 'albums'
       const root = '/v1/catalog/' + store + '/'
       if (m.code) {
         const filter = m.kind === 'song' ? 'isrc' : 'upc'
@@ -130,8 +156,9 @@ export function appleProvider(api: Requester): Provider {
     },
     async write(target, items, progress) {
       if (!target.listName) {
-        const endpoint = target.category === 'favorites' ? 'favorites' : 'library'
-        const type = target.category === 'albums' ? 'albums' : 'songs'
+        const endpoint = ['favorites', 'artists'].includes(target.category) ? 'favorites' : 'library'
+        const type =
+          target.category === 'artists' ? 'artists' : target.category === 'albums' ? 'albums' : 'songs'
         for (const batch of chunks(items, 25)) {
           await api(
             '/v1/me/' +
@@ -167,7 +194,7 @@ export function appleProvider(api: Requester): Provider {
         const created = await api('/v1/me/library/playlists', {
           method: 'POST',
           body: {
-            attributes: { name: target.listName, isPublic: false },
+            attributes: { name: target.listName, description: target.description, isPublic: false },
             ...(first.length ? { relationships: { tracks: { data: data(first) } } } : {}),
           },
         })

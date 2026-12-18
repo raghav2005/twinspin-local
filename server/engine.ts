@@ -1,5 +1,5 @@
 import { rules, matchKey, type Profile } from '../src/rules'
-import { libraryList, norm } from '../src/sync'
+import { libraryList, norm, categories } from '../src/sync'
 import { randomUUID } from 'node:crypto'
 import {
   apply,
@@ -20,8 +20,8 @@ export function readOptions(value: Options): Options {
     !['apple', 'spotify', 'both'].includes(value.direction) ||
     !Array.isArray(value.categories) ||
     !value.categories.length ||
-    value.categories.length > 4 ||
-    value.categories.some((c) => !defaultOptions.categories.includes(c))
+    value.categories.length > Object.keys(categories).length ||
+    value.categories.some((c) => !Object.hasOwn(categories, c))
   )
     throw Error('Choose a direction and at least one valid category.')
   return { ...rules(value), direction: value.direction, categories: [...new Set(value.categories)] }
