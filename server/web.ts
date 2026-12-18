@@ -1,3 +1,4 @@
+import { randomBytes, createHash } from 'node:crypto'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -67,6 +68,20 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         .pipe(res)
       return
     }
+    if (path === '/api/shortcut/run' && req.method === 'POST' && !req.headers.origin) {
+      const key = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+      if (!key || createHash('sha256').update(key).digest('hex') !== vault.state.shortcut)
+        return respond(401, { error: 'Invalid shortcut key.' })
+      try {
+        const name = (await body(req)).name
+        const s = engine.job(name)
+        if (!s.enabled) return respond(409, { error: 'Schedule is paused.' })
+        const { count, pending, error } = await engine.run('now', name)
+        return respond(200, { count, pending, error })
+      } catch {
+        return respond(400, { error: 'Check the schedule or try again later.' })
+      }
+    }
     if (
       req.method !== 'POST' ||
       req.headers.origin !== origin ||
@@ -90,7 +105,10 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
       const input = await body(req)
       if (!input || typeof input !== 'object') return respond(400, { error: 'Invalid request.' })
       const { state } = vault
-      if (mobile && ['/api/spotify', '/api/apple', '/api/disconnect', '/api/revoke'].includes(path))
+      if (
+        mobile &&
+        ['/api/spotify', '/api/apple', '/api/disconnect', '/api/revoke', '/api/shortcut'].includes(path)
+      )
         return respond(403, { error: 'Manage provider accounts on the host computer.' })
       switch (path) {
         case '/api/status':
@@ -132,11 +150,21 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
           return respond(200, await engine.lists(input.demo))
         case '/api/search':
           return respond(200, await engine.search(input.id, input.key, input.query))
+        case '/api/shortcut': {
+          const key = randomBytes(32).toString('hex')
+          if (input.revoke) delete state.shortcut
+          else state.shortcut = createHash('sha256').update(key).digest('hex')
+          vault.save()
+          return respond(200, { key: input.revoke ? '' : key })
+        }
+        case '/api/dismiss':
+          engine.dismiss(input.name)
+          break
         case '/api/schedule':
           engine.configure(input)
           break
         case '/api/run':
-          return respond(200, await engine.run())
+          return respond(200, await engine.run('now', input.name))
         case '/api/preview':
           return respond(200, await engine.inspect(input.options, input.demo))
         case '/api/cancel':
@@ -160,6 +188,9 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         profiles: state.profiles || [],
         busy: engine.busy,
         schedule: state.schedule,
+        jobs: engine.jobs,
+        inbox: state.inbox || [],
+        shortcut: !!state.shortcut,
         mobile,
         expires: state.credentials.apple?.expires || null,
       }

@@ -65,6 +65,14 @@ try {
   const config = { ...status.schedule, enabled: true, hours: 1, demo: true, mode: 'review' }
   await request('schedule', config)
   assert.equal((await request('run')).pending, 20)
+  const shortcut = await request('shortcut')
+  async function trigger(key) {
+    return (await fetch(origin + '/api/shortcut/run', {method:'POST', headers:{Authorization:'Bearer '+key},body:JSON.stringify({name:'Main'})})).status
+  }
+  assert.equal(await trigger('invalid'),401)
+  assert.equal(await trigger(shortcut.key),200)
+  await request('shortcut',{revoke:true})
+  assert.equal(await trigger(shortcut.key),401)
   const preview = await request('preview', { demo: true, options: config })
   assert.equal(preview.plan.changes.length, 20)
   assert.ok(!JSON.stringify(preview).includes('fingerprint'))
@@ -74,7 +82,7 @@ try {
   await stop()
   await boot()
   const restored = await request('status')
-  assert.equal(restored.history.length, 2)
+  assert.equal(restored.history.length, 3)
   assert.equal(restored.schedule.enabled, true)
   await request('schedule', { ...config, mode: 'exact' })
   assert.equal((await request('run')).count, 18)

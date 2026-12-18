@@ -1,0 +1,9 @@
+*
+!package*.json
+!tsconfig.json
+!src/**
+!public/**
+!server/**
+!tests/**
+!index.html
+!LICENSE

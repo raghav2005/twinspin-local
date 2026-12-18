@@ -1,6 +1,6 @@
 # Architecture and maintenance
 
-Twinspin Local is a personal desktop service with a React UI. Each installation gets one pair of music accounts, one active schedule and one worker. The user chooses the direction and the scope of additions.
+Twinspin Local is a personal desktop service with a React UI. Each installation gets one pair of music accounts, independent schedules and one worker. The user chooses the direction and the scope of additions.
 
 ## Components
 

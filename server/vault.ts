@@ -23,6 +23,9 @@ export type Credentials = {
   apple?: { developer: string; user: string; expires: number }
 }
 export type State = {
+  jobs?: Schedule[]
+  inbox?: import('../src/contracts').Inbox[]
+  shortcut?: string
   journals?: Record<string, import('../src/reconcile').Journal>
   profiles?: import('../src/rules').Profile[]
   memory?: Record<string, import('../src/rules').Memory>

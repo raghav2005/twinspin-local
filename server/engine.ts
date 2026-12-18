@@ -1,3 +1,4 @@
+import { calendar, due, quiet, notify } from './calendar'
 import { journal, mark, verifyWrites } from '../src/reconcile'
 import { rules, matchKey, type Profile } from '../src/rules'
 import { libraryList, norm, categories } from '../src/sync'
@@ -48,6 +49,20 @@ export function exactOnly(plan: Plan): Selection {
 type Preview = { id: string; plan: Plan; pair: Pair; options: Options; demo: boolean; until: number }
 export class Engine {
   busy = ''
+  private lastTick?: number
+  private reminded = 0
+  get jobs() {
+    return [this.state.schedule, ...(this.state.jobs || [])]
+  }
+  job(name = 'Main') {
+    const s = this.jobs.find((s) => (s.name || 'Main') === name)
+    if (!s) throw Error('Unknown schedule.')
+    return s
+  }
+  dismiss(name = 'Main') {
+    this.state.inbox = this.state.inbox?.filter((x) => (x.schedule.name || 'Main') !== name)
+    this.save()
+  }
   private preview?: Preview
   private abort?: AbortController
   constructor(
@@ -78,8 +93,10 @@ export class Engine {
     this.save()
   }
   pause() {
-    this.state.schedule.enabled = false
-    this.state.schedule.next = null
+    for (const s of this.jobs) {
+      s.enabled = false
+      s.next = null
+    }
   }
   async account(task: () => Promise<void>) {
     this.assertIdle()
@@ -89,7 +106,13 @@ export class Engine {
       delete this.state.memory
       delete this.state.journals
       this.preview = undefined
-      if (!this.state.schedule.demo) this.pause()
+      for (const s of this.jobs)
+        if (!s.demo) {
+          s.enabled = false
+          s.next = null
+        }
+      this.state.inbox = this.state.inbox?.filter((x) => x.schedule.demo)
+      delete this.state.shortcut
       this.save()
     } finally {
       this.busy = ''
@@ -152,8 +175,13 @@ export class Engine {
   }
   configure(input: Schedule) {
     this.assertIdle()
+    const name = input?.name ?? 'Main'
+    if (typeof name !== 'string' || !name.trim() || name.length > 48)
+      throw Error('Enter a short schedule name.')
     if (input?.enabled === false) {
-      this.pause()
+      const s = this.job(name)
+      s.enabled = false
+      s.next = null
       this.save()
       return
     }
@@ -165,14 +193,18 @@ export class Engine {
       !['review', 'exact'].includes(input.mode)
     )
       throw Error('Invalid schedule.')
-    this.state.schedule = {
+    const updated: Schedule = {
       ...options,
+      ...calendar(input),
+      name,
       enabled: true,
       mode: input.mode,
       demo: input.demo,
       hours: input.hours,
-      next: this.now() + input.hours * 3600000,
+      next: due(input, this.now()),
     }
+    if (name === 'Main') this.state.schedule = updated
+    else this.state.jobs = [...(this.state.jobs || []).filter((s) => s.name !== name), updated]
     this.save()
   }
   private report = (s: string) => {
@@ -237,19 +269,40 @@ export class Engine {
     return this.perform('manual', current.options, current.demo, current, chosen)
   }
   async tick() {
-    const s = this.state.schedule
+    const now = this.now(),
+      first = this.lastTick === undefined,
+      woke = !first && now - this.lastTick! > 90000
+    this.lastTick = now
+    for (const job of this.jobs)
+      if (job.enabled && ((first && job.startup) || (woke && job.wake))) job.next = now
+    const s = this.jobs
+      .filter((j) => j.enabled && j.next !== null && j.next <= now && !quiet(j, now))
+      .sort((a, b) => a.next! - b.next!)[0]
+    const expiry = this.state.credentials.apple?.expires
+    if (
+      expiry &&
+      expiry - now < 7 * 86400000 &&
+      this.reminded !== expiry &&
+      this.jobs.some((j) => j.notify && j.enabled && !j.demo && !quiet(j, now))
+    ) {
+      this.reminded = expiry
+      notify('Apple authorization expires soon. Reconnect in Accounts.')
+    }
     if (this.preview && this.preview.until <= this.now()) this.preview = undefined
-    if (this.busy || !s.enabled || s.next === null || this.now() < s.next) return
-    return this.run('timer')
+    if (this.busy || !s) return
+    return this.run('timer', s.name)
   }
-  async run(trigger: 'timer' | 'now' = 'now') {
+  async run(trigger: 'timer' | 'now' = 'now', name = 'Main') {
     this.assertIdle()
-    const s = this.state.schedule
+    const s = this.job(name)
     if (!s.enabled) throw Error('Enable a schedule first.')
     this.assertMode(s.demo)
-    s.next = this.now() + s.hours * 3600000
+    s.next = due(s, this.now())
     this.save()
-    return this.perform(trigger, s, s.demo)
+    const entry = await this.perform(trigger, s, s.demo)
+    if (s.notify && !quiet(s, this.now()))
+      notify(entry.error ? 'Sync needs attention' : entry.count + ' added · ' + entry.pending + ' to review')
+    return entry
   }
   private async perform(
     trigger: Run['trigger'],
@@ -258,9 +311,10 @@ export class Engine {
     approved?: Preview,
     chosen?: Selection,
   ) {
-    const mode = trigger === 'manual' ? 'approved' : this.state.schedule.mode
+    const mode = trigger === 'manual' ? 'approved' : (options as Schedule).mode
     const entry: Run = {
       trigger,
+      job: trigger === 'manual' ? undefined : (options as Schedule).name || 'Main',
       demo,
       direction: options.direction,
       mode,
@@ -330,6 +384,20 @@ export class Engine {
         }
       }
       entry.pending = Math.max(0, entry.pending - entry.count)
+      if (entry.job) {
+        const queue = (this.state.inbox || []).filter((x) => (x.schedule.name || 'Main') !== entry.job)
+        if (entry.pending)
+          queue.unshift({
+            schedule: structuredClone(options as Schedule),
+            when: entry.when,
+            total: entry.pending,
+            items: plan.changes
+              .filter((c) => !selected.has(c.key))
+              .slice(0, 200)
+              .map((c) => c.source.name + ' · ' + c.source.artist + ' → ' + c.to),
+          })
+        this.state.inbox = queue
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : ''
       entry.error =

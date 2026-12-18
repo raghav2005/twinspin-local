@@ -1,0 +1,16 @@
+services:
+  twinspin:
+    build: .
+    ports:
+      - "127.0.0.1:4783:4783"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - library:/data
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  library:

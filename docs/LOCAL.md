@@ -7,9 +7,9 @@
 Download the versioned application ZIP and its adjacent checksum from [GitHub Releases](https://github.com/raghav2005/twinspin-local/releases). On macOS, verify both files from their download folder before unpacking.
 
 ```sh
-shasum -a 256 -c twinspin-local-v0.5.0.zip.sha256
-unzip twinspin-local-v0.5.0.zip
-cd twinspin-local-v0.5.0
+shasum -a 256 -c twinspin-local-v0.6.0.zip.sha256
+unzip twinspin-local-v0.6.0.zip
+cd twinspin-local-v0.6.0
 npm start
 ```
 
@@ -25,7 +25,7 @@ Perform both sign-ins in a browser on the host. The iPhone interface uses the ho
 
 1. Create a Personal Web API app in the [Spotify Dashboard](https://developer.spotify.com/dashboard). The [app owner needs Premium](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers). Each user running a separate installation should create their own app.
 2. Register `http://127.0.0.1:4783/` as the redirect URI. Include the final slash. Spotify's [redirect rules](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri) require an explicit loopback address. Use the exact URI shown under **Connect accounts** when using a different port.
-3. Allow `user-library-read`, `user-library-modify`, `playlist-read-private`, `playlist-modify-private` and `playlist-modify-public` if prompted. Public write scope allows appending to your existing public lists.
+3. Allow `user-follow-read`, `user-follow-modify`, `user-library-read`, `user-library-modify`, `playlist-read-private`, `playlist-modify-private` and `playlist-modify-public` if prompted. Public write scope allows appending to your existing public lists.
 4. Paste the client ID into Twinspin and click **Connect Spotify**. Complete consent in the same browser. The service handles PKCE exchange and refresh. Keep your client secret private.
 
 ### Apple Music

@@ -1,3 +1,4 @@
+import { Calendar, Automation } from './Automation'
 import { useState } from 'react'
 import {
   AlarmClock,
@@ -33,7 +34,8 @@ export function Schedule({
   options: Options
   inspect: (options: Options, demo: boolean) => void
 }) {
-  const saved = status.schedule
+  const [name, setName] = useState('Main')
+  const saved = status.jobs.find((s) => (s.name || 'Main') === name) ?? status.schedule
   const [draft, setDraft] = useState<Config>(() =>
     saved.enabled || status.history.some((h) => h.trigger !== 'manual')
       ? saved
@@ -43,7 +45,7 @@ export function Schedule({
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  const latest = status.history.find((h) => h.trigger !== 'manual')
+  const latest = status.history.find((h) => h.trigger !== 'manual' && (h.job || 'Main') === name)
   const canLive = status.connected.apple && status.connected.spotify
   const busy = working || !!status.busy
   const change = (values: Partial<Config>) => {
@@ -58,15 +60,19 @@ export function Schedule({
     setPrompt(false)
     try {
       if (type === 'run') {
-        const result = await call<Run>('run')
+        const result = await call<Run>('run', { name })
         if (result.error) setError(result.error)
         else setNote('Run complete. ' + result.count + ' added, ' + result.pending + ' left for review.')
       } else {
         const updated = await call(
           'schedule',
-          type === 'save' ? { ...draft, enabled: true } : { enabled: false },
+          type === 'save'
+            ? { ...draft, name: draft.name || 'Main', enabled: true }
+            : { name, enabled: false },
         )
-        setDraft(updated.schedule)
+        const id = type === 'save' ? draft.name || 'Main' : name
+        setName(id)
+        setDraft(updated.jobs.find((s) => (s.name || 'Main') === id)!)
         setNote(type === 'save' ? 'Schedule saved on this computer.' : 'Schedule paused.')
       }
     } catch (e) {
@@ -84,6 +90,31 @@ export function Schedule({
           <p>Run on this computer, even when the browser is closed.</p>
         </div>
       </div>
+      <Automation status={status} inspect={inspect} refresh={refresh} />
+      <section className="panel toolkit">
+        <div className="grid-tools">
+          <label>
+            Saved schedule
+            <select
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setDraft(status.jobs.find((s) => (s.name || 'Main') === e.target.value)!)
+                setNote('')
+              }}
+            >
+              {status.jobs.map((s) => (
+                <option key={s.name || 'Main'}>{s.name || 'Main'}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Save as
+            <input value={draft.name ?? 'Main'} onChange={(e) => change({ name: e.target.value })} />
+          </label>
+        </div>
+        <p>A new name creates another schedule. Use the existing name to replace it.</p>
+      </section>
       <section className="timer-hero">
         <span className="timer-icon">
           <AlarmClock size={32} />
@@ -91,7 +122,9 @@ export function Schedule({
         <div className="details">
           <h2>
             {saved.enabled
-              ? (saved.demo ? 'Demo schedule' : 'Live schedule') + ' · ' + frequency(saved.hours)
+              ? (saved.demo ? 'Demo schedule' : 'Live schedule') +
+                ' · ' +
+                (saved.time || frequency(saved.hours))
               : 'Schedule paused'}
           </h2>
           <p>
@@ -227,6 +260,7 @@ export function Schedule({
           ))}
         </div>
       </section>
+      <Calendar s={draft} change={change} />
       <Controls
         key={String(draft.demo)}
         value={draft}
@@ -256,7 +290,7 @@ export function Schedule({
       {prompt && (
         <Modal title="Allow automatic additions?" close={() => setPrompt(false)}>
           <p>
-            {directions[draft.direction]} · {frequency(draft.hours)} ·{' '}
+            {directions[draft.direction]} · {draft.time || frequency(draft.hours)} ·{' '}
             {draft.categories.map((c) => categories[c]).join(', ')}
           </p>
           <p>

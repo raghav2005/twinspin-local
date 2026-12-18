@@ -72,7 +72,7 @@ function start() {
     )
     lan.listen(tlsPort, ip, () => console.log('Private network: ' + url))
   }
-  server.listen(port, '127.0.0.1', () => {
+  server.listen(port, process.env.TWINSPIN_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () => {
     console.log('Twinspin Local: ' + origin + '/')
     if (command === 'start') printCode()
     const check = () =>

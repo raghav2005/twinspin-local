@@ -291,6 +291,17 @@ function App({
                 </button>
               </div>
             )}
+            {data.expires && data.expires < Date.now() + 604800000 ? (
+              <p className="alert">
+                Apple authorization expires {new Date(data.expires).toLocaleString()}. Reconnect in Accounts.
+              </p>
+            ) : null}
+            {(data.inbox.length > 0 || data.jobs.length > 1) && (
+              <button className="running" onClick={() => navigate('schedule')}>
+                {data.jobs.filter((j) => j.enabled).length} active schedules · {data.inbox.length} awaiting
+                review
+              </button>
+            )}
             {data.schedule.enabled && (
               <button className="running" onClick={() => navigate('schedule')}>
                 <CalendarClock size={17} />

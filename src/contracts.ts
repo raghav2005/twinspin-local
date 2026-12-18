@@ -1,6 +1,14 @@
 import { defaultOptions, type Options } from './sync'
 export const intervals = [1, 3, 6, 12, 24, 168] as const
 export type Schedule = Options & {
+  name?: string
+  time?: string
+  weekdays?: number[]
+  startup?: boolean
+  wake?: boolean
+  notify?: boolean
+  quietFrom?: string
+  quietTo?: string
   enabled: boolean
   demo: boolean
   hours: number
@@ -16,6 +24,7 @@ export const initialSchedule: Schedule = {
   next: null,
 }
 export type Run = {
+  job?: string
   confirmed?: number
   when: number
   demo: boolean
@@ -27,7 +36,11 @@ export type Run = {
   mode: 'review' | 'exact' | 'approved'
   error?: string
 }
+export type Inbox = { schedule: Schedule; when: number; items: string[]; total: number }
 export type Status = {
+  jobs: Schedule[]
+  inbox: Inbox[]
+  shortcut: boolean
   profiles: import('./rules').Profile[]
   connected: { apple: boolean; spotify: boolean }
   schedule: Schedule
