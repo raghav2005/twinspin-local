@@ -1,6 +1,6 @@
 # Standard sign-in activation and rollback
 
-Use this runbook after Spotify grants the organization approval for this product, client, distribution method and feature set. A check passing locally is not an approval. The v1.3.0 public release has no shared client. Standard sign-in needs a later build.
+Use this runbook after Spotify grants the organization approval for this product, client, distribution method and feature set. A check passing locally is not an approval. The v1.4.0 public release has no shared client. Standard sign-in needs a later build.
 
 ## What the switch does
 

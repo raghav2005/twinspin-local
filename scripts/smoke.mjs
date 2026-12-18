@@ -101,6 +101,7 @@ try {
   assert.equal(await trigger(shortcut.key), 200)
   await request('shortcut', { revoke: true })
   assert.equal(await trigger(shortcut.key), 401)
+  await request('sample-like', { name: 'Main' }, 400)
   const inventory = await request('inventory', { demo: true })
   assert.equal(inventory.apple.favorites.length, 5)
   assert.ok((await request('backups', { demo: true })).length)
@@ -144,6 +145,35 @@ try {
   await request('schedule', { ...config, mode: 'exact' })
   assert.equal((await request('run')).count, 18)
   assert.equal((await request('run')).count, 0)
+  await request('schedule', { ...config, watch: true, categories: ['favorites'] })
+  await request('sample-like', { name: 'Main' })
+  const queued = (await request('status')).schedule.queued
+  assert.equal(queued.reason, 'change')
+  if (process.env.TWINSPIN_REALTIME_TEST === '1') {
+    const started = Date.now()
+    let status
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      status = await request('status')
+    } while (status.schedule.queued && Date.now() - started < 65000)
+    assert.equal(status.schedule.queued, undefined)
+    assert.equal(status.history[0].trigger, 'change')
+    assert.equal(status.history[0].count, 0)
+    assert.ok(status.history[0].pending > 0)
+    assert.ok(status.history[0].when >= queued.at)
+    console.log(
+      'Real-time event reached the review inbox after ' +
+        Math.round((Date.now() - started) / 1000) +
+        ' seconds.',
+    )
+    await request('sample-like', { name: 'Main' })
+  }
+  const beforeRestart = (await request('status')).schedule.queued
+  await stop()
+  await boot()
+  assert.deepEqual((await request('status')).schedule.queued, beforeRestart)
+  assert.equal((await request('run')).count, 0)
+  assert.equal((await request('status')).schedule.queued, undefined)
   await request('schedule', { enabled: false })
   await request('run', {}, 400)
   await request('signout')

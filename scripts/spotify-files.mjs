@@ -10,6 +10,7 @@ export const reviewDocs = [
   'ACTIVATION.md',
   'SPICETIFY-REQUEST.md',
   'evidence/09-connector.png',
+  'evidence/10-queue.png',
   'evidence/01-home.png',
   'evidence/02-methods.png',
   'evidence/03-permissions.png',
@@ -32,5 +33,6 @@ export const sharedDocs = [
   'docs/ARCHITECTURE.md',
   'docs/TESTING.md',
   'docs/CONNECTORS.md',
+  'docs/WATCH.md',
   'CREDITS.md',
 ]

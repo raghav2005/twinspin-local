@@ -557,9 +557,13 @@ function App({
                         {new Date(h.when).toLocaleString()} ·{' '}
                         {h.trigger === 'manual'
                           ? 'Manual'
-                          : h.mode === 'exact'
-                            ? 'Scheduled additions'
-                            : 'Scheduled preview'}
+                          : h.trigger === 'change'
+                            ? 'Library change or catch-up'
+                            : h.trigger === 'retry'
+                              ? 'Connection retry'
+                              : h.mode === 'exact'
+                                ? 'Scheduled additions'
+                                : 'Scheduled preview'}
                       </span>
                       {h.confirmed !== undefined && (
                         <span className="sub">

@@ -26,6 +26,8 @@ The local browser uses loopback by default. If you enable private HTTPS, paired 
 
 The Spicetify preview uses disposable sample libraries. It does not inspect Spotify or create a connection. Spotify Account Data, Data Porter JSON and Exportify CSV files are first parsed in the browser. Saving an import sends the selected music collections to the host worker over loopback. It keeps supported music fields in the encrypted vault. Recap files are different. They are processed from user-selected listening exports in page memory and are never requested through Spotify library permissions. Clear files or reload to discard them. A CSV, JSON, checklist or recap you choose to download is an ordinary file under your control.
 
+When you enable library watching, the worker reads the selected collections periodically. Its comparison digest stays in worker memory. Each schedule can keep a last-check time and a pending comparison in the encrypted vault. Pending comparisons store only the reason, retry count and timing. Pausing or replacing the job clears its queued work.
+
 The portable worker uses AES-256-GCM and a key stored alongside the vault under your OS account. Anyone with both files can decrypt it. The Apple silicon menu app uses a separate vault and a login Keychain key. Protect the OS account, disk and backups. The worker can show local notifications when enabled.
 
 ## Retention and deletion

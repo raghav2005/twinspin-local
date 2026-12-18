@@ -8,7 +8,7 @@ Read the [privacy notice](../PRIVACY.md) and [user terms](../TERMS.md) before in
 
 <a id="upgrading-to-120"></a>
 
-Version 1.3.0 reads the existing vault without conversion. It adds a host-only [desktop simulation and JSON/CSV imports](CONNECTORS.md). No extra installation is needed.
+Version 1.4.0 reads the existing vault without conversion. Existing schedules keep their settings and library watching starts off. The v1.3.0 release added a host-only [desktop simulation and JSON/CSV imports](CONNECTORS.md). No extra installation is needed.
 
 1. Export important backups. Pause live jobs, stop the foreground worker or quit the menu app. For a login service, follow [service management](#background-service). Use the same OS account and edition to retain the current vault.
 2. Verify the new download and replace the application files only. Keep the data folder and key. Switching from portable to the Mac app creates a separate vault. Start the worker and reload old browser tabs, including a paired iPhone.
@@ -28,9 +28,9 @@ For Docker, use the source checkout and the [Compose instructions](GUIDE.md#060-
 Download the versioned application ZIP and its adjacent checksum from [GitHub Releases](https://github.com/raghav2005/twinspin-local/releases). On macOS, verify both files from their download folder before unpacking.
 
 ```sh
-shasum -a 256 -c twinspin-local-v1.3.0.zip.sha256
-unzip twinspin-local-v1.3.0.zip
-cd twinspin-local-v1.3.0
+shasum -a 256 -c twinspin-local-v1.4.0.zip.sha256
+unzip twinspin-local-v1.4.0.zip
+cd twinspin-local-v1.4.0
 npm start
 ```
 
@@ -109,6 +109,10 @@ macOS uses a per-user launch agent named `io.github.twinspin-local`. Linux uses 
 To upgrade, pause sync and wait for the current run to finish. Run `npm run service:remove` from the old folder. Download and verify the new release, then run `npm run service:install` from its extracted folder and re-enable the schedule. Reinstall after changing Node paths. For foreground use, stop the old process, then start the new release. Removal leaves credentials and settings intact.
 
 For development, `TWINSPIN_PORT` changes the loopback port and `TWINSPIN_HOME` selects a parent folder for isolated data. Use the same variables for pairing. Login service installation uses default paths and port. Change both provider origins before using a different port.
+
+## Watch for changes
+
+Open **Schedule**, select a saved demo or live job and enable **Watch for library changes**. Save the schedule. The first idle check sets a baseline. Use Run now for an immediate comparison. A host-only sample like tests the local event queue in demo mode. Remote edits are checked about every 15 minutes. [Timing, limits and recovery](WATCH.md) explains how to handle retries and unconfirmed writes. Pause a watch to cancel its queued comparison. Check History and verify both libraries before re-enabling a paused job.
 
 ## iPhone on a private network
 

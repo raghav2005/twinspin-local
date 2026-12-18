@@ -1,6 +1,7 @@
 import {
   batches,
   code,
+  versionsAgree,
   norm,
   type Media,
   type Options,
@@ -49,9 +50,17 @@ export async function verifyWrites(pair: Pair, plan: Plan, selected: Selection, 
         confirmed += items.filter((m, i) => list.tracks[i]?.id === m.id).length
         continue
       }
-      const ids = new Set(rows.map((m) => m.id)),
-        codes = new Set(rows.map(code).filter(Boolean))
-      confirmed += items.filter((m) => ids.has(m.id) || codes.has(code(m))).length
+      const ids = new Set(rows.map((m) => m.id))
+      const codes = new Map<string, Media[]>()
+      for (const row of rows) {
+        const key = code(row)
+        if (!key) continue
+        if (!codes.has(key)) codes.set(key, [])
+        codes.get(key)!.push(row)
+      }
+      confirmed += items.filter(
+        (m) => ids.has(m.id) || codes.get(code(m))?.some((x) => versionsAgree(x, m)),
+      ).length
     }
   }
   return confirmed

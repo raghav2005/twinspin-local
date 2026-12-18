@@ -13,6 +13,7 @@ Twinspin Local is a personal desktop service with a React UI. Each installation 
 | `src/spotify.ts`, `src/apple.ts`, `src/http.ts` | Read paginated libraries, search the catalog, verify playlists and write bounded batches. Only the corresponding provider API origin receives each set of headers. |
 | `server/connector.ts`, `src/ConnectorPreview.tsx` | Check the version, supported operations and availability of an in-process sample connector. [Contract and boundaries](CONNECTORS.md#connector-contract). |
 | `src/SpotifySetup.tsx`, `src/imports.ts`, `src/free.ts` | Ask about Premium, preview Account Data, parse music metadata on the browser and worker, and generate the manual Spotify checklist. |
+| `server/watch.ts` | Compute in-memory library fingerprints, restrict the observed scope, queue comparison signals and bound pre-write retries. [Watch behavior](WATCH.md). |
 | `server/engine.ts`, `src/sync.ts` | Own scheduling, manual preview IDs, conservative matching, deduplication, selection and application. |
 | `src/main.tsx`, `src/Schedule.tsx`, `src/Review.tsx` | Render manual and background controls, review and recent outcomes. |
 
@@ -24,6 +25,12 @@ Twinspin Local is a personal desktop service with a React UI. Each installation 
 - **Preview integrity.** The browser sends an opaque ID and selection indexes. The worker keeps the plan and target fingerprints in memory. A new manual preview replaces the old one. A write invalidates any outstanding preview. Host account changes invalidate the current preview and pause live scheduling. Each existing playlist is checked again just before appending. Providers do not offer a shared transaction, so independent changes between that check and the write remain possible.
 - **Crash recovery.** Persist a write marker before the first request and update it after each successful batch. An interrupted write pauses the schedule on startup. An accepted request may still have reached a provider before the last local checkpoint. Inspect the destination before resuming.
 - **Privacy boundary.** The app assumes a trusted desktop OS account. Browser pairing protects the local UI from unauthenticated visitors. The portable edition uses authenticated encryption with an adjacent owner-only key so unattended startup is possible. A process under the same user can read both files. Keep credentials, pairing data, device state and TLS keys outside Git and CI.
+
+## Change handling
+
+Only a saved, enabled watch can queue work. The scheduler uses a single pending record per job. The first signal fixes a 30-second window. Additional signals cannot shorten a retry delay. Quiet hours and the worker lock take priority. A restart preserves the existing deadline, or requests one catch-up when there is no record. Before a watched run the worker persists a pending comparison. Completion clears it with the run record. Write intent is kept separately, so crash recovery can pause all scheduling before a comparison is resumed.
+
+Periodic observations read the requested scope, including favorite and playlist dependencies for offline and smart lists. A SHA-256 digest of relevant fields is held in a weak map keyed by the schedule. Curated list order matters, library order does not. The baseline never leaves the worker. A change causes a fresh scan. No external webhook, analytics service, credential relay or third-party code loader is involved. The authenticated demo-like route selects a fixed in-memory demo provider, checks the saved job and accepts no supplied media or target. Phones cannot call that route.
 
 ## Standard sign-in and approval boundary
 

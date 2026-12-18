@@ -6,11 +6,17 @@
 
 Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs a local web interface and a background worker. Use a browser on the host, or pair an iPhone on your private network. Each installation holds its own tokens. No Twinspin cloud account, hosted dashboard or remote scheduler is required. Online access is still needed for live sign-in, searches and transfers.
 
-**v1.3.0 status** · Standard sign-in is implemented but disabled. Spotify has not approved a shared Twinspin client. Advanced sign-in and file import work today under the conditions below. The application pack is ready for an eligible organization to complete and submit.
+**v1.4.0 status** · Standard sign-in is implemented but disabled. Spotify has not approved a shared Twinspin client. Advanced sign-in and file import work today under the conditions below. The application pack is ready for an eligible organization to complete and submit.
 
-[Watch the demo](docs/spotify/evidence/demo.webm) · [See the nine review screens](docs/spotify/REVIEW.md#captured-evidence) · [Compare the connection methods](#choose-your-spotify-plan)
+[Watch the demo](docs/spotify/evidence/demo.webm) · [See the ten review screens](docs/spotify/REVIEW.md#captured-evidence) · [Compare the connection methods](#choose-your-spotify-plan)
 
 ![Twinspin’s local two-way library preview with sample data](docs/spotify/evidence/01-home.png)
+
+## New in v1.4.0
+
+Opt into [Watch for library changes](docs/WATCH.md) on a demo or authorized live schedule. Twinspin groups local changes for 30 seconds and checks for outside edits about every 15 minutes. Pending comparisons survive restart. Transient reads retry with increasing delays. Interrupted writes pause syncing. Conflicting editions and shared identifiers wait for review.
+
+Try **Schedule → Demo libraries → Watch for library changes → Enable schedule → Add a demo like**. Leave **Preview only** selected and check the inbox after about 45 seconds. The computer must be awake. The app does not need a browser tab left open.
 
 ## Desktop connector preview
 
@@ -57,7 +63,7 @@ Download the matching DMG from [Releases](https://github.com/raghav2005/twinspin
 
 ## Portable ZIP or source checkout
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.3.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.4.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 
@@ -81,6 +87,8 @@ With an imported Spotify copy, schedules compare the most recent files against A
 | --- | --- |
 | Preview only, the default | Compare both libraries and save pending items to the local inbox. Choose **Review current changes** for a fresh, selectable preview. |
 | Auto-add exact matches | After explicit opt-in for real libraries, add unique matching recording or release identifiers. Leave ambiguous versions, partial albums and metadata-only matches for manual review. |
+
+Watching is optional and can significantly increase API usage with large playlists. It preserves the regular schedule. Read [when watches run, what is stored and how to recover](docs/WATCH.md). Saved Spotify exports and the Spicetify preview cannot monitor a real library.
 
 Run hourly, every 3, 6 or 12 hours, daily or weekly. **Run now** uses the saved settings and restarts the interval. **Pause** stops future runs. Closing the browser leaves the worker running. Closing its terminal stops a foreground worker.
 

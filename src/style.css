@@ -2039,6 +2039,21 @@ details p {
   font-size: .9rem;
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
+.watch-option {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.watch-option label, .watch-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.watch-option label { font-weight: 700; }
+.watch-option input { width: 18px; height: 18px; flex: none; }
+.watch-option p, .watch-status p { color: var(--muted); font-size: .87rem; margin: 6px 0 0; line-height: 1.55; }
+.watch-status { padding: 18px; flex-wrap: wrap; justify-content: space-between; margin: 14px 0; }
 .connector-preview ul { padding-left: 18px; line-height: 1.7; margin-block: 10px; }
 .connector-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .connector-preview .text-btn { padding-inline: 0; }

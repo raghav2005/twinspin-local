@@ -119,6 +119,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
           '/api/spotify-import',
           '/api/spotify-plan',
           '/api/connector-demo',
+          '/api/sample-like',
           '/api/apple',
           '/api/disconnect',
           '/api/revoke',
@@ -130,6 +131,8 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
       )
         return respond(403, { error: 'Manage provider accounts on the host computer.' })
       switch (path) {
+        case '/api/sample-like':
+          return respond(200, await engine.sampleLike(input.name))
         case '/api/connector-demo':
           return respond(200, await simulateConnector(input.mode))
         case '/api/status':

@@ -30,6 +30,12 @@ Run the suite or use `node --import tsx --test tests/connector.test.ts`. The fix
 
 The packaged worker rejects unpaired calls, a live simulation mode and Spicetify as an OAuth method. A paired phone cannot use the simulation route. Browser tests select the new setup option on both plans and exercise merge, offline, reconnect and both new import previews. This is a test of Twinspin’s connector contract only. It does not establish permission or compatibility with Spotify Desktop.
 
+## v1.4.0 queue and matching checks
+
+Run `node --import tsx --test tests/watch.test.ts` for deterministic time-based cases. Tests check immediate local signals, changed and unchanged provider snapshots, playlist order, quiet hours, overlapping checks, coalescing, separate schedules, account changes, suspended writes, denied access, encrypted restart, fresh reads and four retry delays. They also exercise ambiguous identifiers, version conflicts, diacritics and review-only ranking. The browser suite confirms a file job cannot watch, submits an actual demo like, inspects the queued status and drains the queue with Run now. The packaged worker smoke test includes queue persistence through a real process restart.
+
+After building, run `TWINSPIN_REALTIME_TEST=1 node scripts/smoke.mjs` to wait for a real 15-second scheduler tick after the 30-second change window. This optional check takes roughly 45 seconds. It verifies that a review is generated without an explicit Run now, checks the timestamp against the saved deadline and confirms zero writes. It uses an isolated temporary directory and demo data.
+
 ## Optional real-device validation
 
 1. Review both provider dashboards, sign in locally and check that the visible account pair is the intended one. Keep schedules paused.

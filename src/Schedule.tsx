@@ -55,13 +55,16 @@ export function Schedule({
     setNote('')
     setError('')
   }
-  async function action(type: 'run' | 'save' | 'pause') {
+  async function action(type: 'run' | 'save' | 'pause' | 'sample') {
     setError('')
     setNote('')
     setWorking(true)
     setPrompt(false)
     try {
-      if (type === 'run') {
+      if (type === 'sample') {
+        const { title } = await call<{ title: string }>('sample-like', { name })
+        setNote('Liked “' + title + '” in the sample Spotify library.')
+      } else if (type === 'run') {
         const result = await call<Run>('run', { name })
         if (result.error) setError(result.error)
         else setNote('Run complete. ' + result.count + ' added, ' + result.pending + ' left for review.')
@@ -69,7 +72,13 @@ export function Schedule({
         const updated = await call(
           'schedule',
           type === 'save'
-            ? { ...draft, mode: policy, name: draft.name || 'Main', enabled: true }
+            ? {
+                ...draft,
+                watch: !imported && !!draft.watch,
+                mode: policy,
+                name: draft.name || 'Main',
+                enabled: true,
+              }
             : { name, enabled: false },
         )
         const id = type === 'save' ? draft.name || 'Main' : name
@@ -150,6 +159,33 @@ export function Schedule({
           </div>
         )}
       </section>
+      {saved.enabled && saved.watch && (
+        <section className="panel watch-status" aria-label="Library watch">
+          <div className="details">
+            <strong>
+              {saved.queued
+                ? saved.queued.attempt
+                  ? 'Reconnecting · retry ' + saved.queued.attempt + ' of 4'
+                  : 'Comparison queued'
+                : 'Watching for changes'}
+            </strong>
+            <p>
+              {saved.queued
+                ? 'Fresh comparison after ' +
+                  new Date(saved.queued.at).toLocaleTimeString() +
+                  ' · Quiet hours apply'
+                : saved.checked
+                  ? 'Last checked ' + format(saved.checked) + ' · Checks every 15 minutes'
+                  : 'Waiting for the first library check'}
+            </p>
+          </div>
+          {saved.demo && !status.mobile && saved.categories.includes('favorites') && (
+            <button className="secondary" disabled={busy} onClick={() => action('sample')}>
+              Add a demo like
+            </button>
+          )}
+        </section>
+      )}
       {latest && (
         <div className="panel latest">
           <div className="details">
@@ -224,6 +260,22 @@ export function Schedule({
               ))}
             </select>
           </label>
+        </div>
+        <div className="watch-option">
+          <label>
+            <input
+              type="checkbox"
+              checked={!imported && !!draft.watch}
+              disabled={imported}
+              onChange={(e) => change({ watch: e.target.checked })}
+            />{' '}
+            Watch for library changes
+          </label>
+          <p>
+            {imported
+              ? 'A saved Spotify export cannot report new activity.'
+              : 'Local changes queue a comparison. The worker also reads selected collections every 15 minutes and catches up after restart. Large playlists can use many API requests. Quiet hours apply.'}
+          </p>
         </div>
         <h3>What to sync</h3>
         <div className="choices">
@@ -316,6 +368,7 @@ export function Schedule({
             {draft.categories.map((c) => categories[c]).join(', ')}
           </p>
           <p>
+            {draft.watch && 'Library changes and worker restarts can trigger extra runs. '}
             Exact matches will be added to your real libraries without asking each time. This may restore
             removed songs, create playlists or append to existing public playlists. Nothing will be deleted.
           </p>

@@ -23,7 +23,7 @@ Provide identification, beneficial ownership records or evidence of registration
 | Product | Twinspin Local |
 | Application type | Installable local web interface with a desktop worker, optional Apple silicon launcher and paired mobile browser |
 | Website | https://github.com/raghav2005/twinspin-local or the operator’s own published product page |
-| Demo build | https://github.com/raghav2005/twinspin-local/releases/tag/v1.3.0 |
+| Demo build | https://github.com/raghav2005/twinspin-local/releases/tag/v1.4.0 |
 | API | Spotify Web API for library metadata and user-directed changes |
 | Redirect URI | `http://127.0.0.1:4783/` |
 | Privacy notice | https://github.com/raghav2005/twinspin-local/blob/main/PRIVACY.md |

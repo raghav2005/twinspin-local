@@ -1,6 +1,15 @@
 import { defaultOptions, type Options } from './sync'
 export const intervals = [1, 3, 6, 12, 24, 168] as const
+export type PendingCheck = {
+  since: number
+  at: number
+  attempt: number
+  reason: 'change' | 'restart' | 'retry' | 'timer'
+}
 export type Schedule = Options & {
+  watch?: boolean
+  checked?: number
+  queued?: PendingCheck
   name?: string
   time?: string
   weekdays?: number[]
@@ -35,7 +44,7 @@ export type Run = {
   count: number
   pending: number
   warnings: number
-  trigger: 'manual' | 'timer' | 'now'
+  trigger: 'manual' | 'timer' | 'now' | 'change' | 'retry'
   mode: 'review' | 'exact' | 'approved'
   error?: string
 }

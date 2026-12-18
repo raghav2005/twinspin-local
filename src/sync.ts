@@ -108,16 +108,37 @@ const metadata = (m: Media) => JSON.stringify([m.kind, norm(m.artist), norm(m.na
 const identity = (m: Media) => m.kind + ':' + (code(m) || m.id || metadata(m))
 export const fingerprint = (tracks: Media[]) => JSON.stringify(tracks.map((t) => t.id))
 export const opposite = (s: Service): Service => (s === 'apple' ? 'spotify' : 'apple')
-const versionsAgree = (a: Media, b: Media) =>
+// Look for edition labels in a subtitle, not in a song title like "Live Forever".
+function edition(m: Media) {
+  if (m.kind !== 'song') return ''
+  const suffix = norm(m.name)
+    .split(/\s+[-–—]\s+|[([]/)
+    .slice(1)
+    .join(' ')
+  if (!suffix) return ''
+  const tags =
+    suffix.match(
+      /\b(?:live|remix|acoustic|instrumental|karaoke|demo|remaster(?:ed)?|radio edit|sped up|slowed)\b/g,
+    ) ?? []
+  return [...new Set(tags.map((x) => (x === 'remastered' ? 'remaster' : x)))].sort().join('|')
+}
+export const versionsAgree = (a: Media, b: Media) =>
+  a.kind === b.kind &&
+  edition(a) === edition(b) &&
   (a.explicit === undefined || b.explicit === undefined || a.explicit === b.explicit) &&
   (!a.ms || !b.ms || Math.abs(a.ms - b.ms) <= 2500) &&
   (!a.count || !b.count || a.count === b.count)
 
 export function index(items: Media[]) {
   const ids = new Set(items.map((x) => x.id))
-  const codes = new Set(items.map(code).filter(Boolean))
+  const codes = new Map<string, Media[]>()
   const names = new Map<string, Media[]>()
   for (const m of items) {
+    const id = code(m)
+    if (id) {
+      if (!codes.has(id)) codes.set(id, [])
+      codes.get(id)!.push(m)
+    }
     const k = metadata(m)
     if (!names.has(k)) names.set(k, [])
     names.get(k)!.push(m)
@@ -125,9 +146,27 @@ export function index(items: Media[]) {
   return (m: Media, sameService = false) =>
     Boolean(
       (sameService && m.id && ids.has(m.id)) ||
-      (code(m) && codes.has(code(m))) ||
+      (code(m) && codes.get(code(m))?.some((t) => versionsAgree(m, t))) ||
       names.get(metadata(m))?.some((t) => (!code(m) || !code(t)) && versionsAgree(m, t)),
     )
+}
+
+const looseName = (text: string) =>
+  norm(text)
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[([](?:feat\.?|ft\.?|featuring)\s+.*$/, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+// Ranking is for review only. A fuzzy title or duration never grants write access.
+function reviewScore(source: Media, candidate: Media) {
+  let score = versionsAgree(source, candidate) ? 4 : 0
+  if (looseName(source.artist) === looseName(candidate.artist)) score += 3
+  if (looseName(source.name) === looseName(candidate.name)) score += 5
+  if (source.ms && candidate.ms && Math.abs(source.ms - candidate.ms) <= 1000) score += 2
+  if (code(source) && code(source) === code(candidate)) score += 16
+  return score
 }
 
 export function match(
@@ -149,9 +188,21 @@ export function match(
       (source.kind === 'album' ? source.count && c.count : source.ms && c.ms),
   )
   const preferred = exact.length ? exact : strong
-  const candidates = [...new Set([...preferred, ...valid])]
+  const ranked = valid
+    .map((item) => ({ item, score: reviewScore(source, item) }))
+    .sort((a, b) => b.score - a.score)
+  const candidates = [...new Set([...preferred, ...ranked.map((r) => r.item)])]
   if (source.partial)
     return { status: 'review', candidates, reason: 'Partial album • saves the entire release' }
+  const sameCode = valid.filter((c) => code(source) && code(c) === code(source))
+  if (sameCode.length > 1)
+    return { status: 'review', candidates, reason: 'Multiple releases share this identifier' }
+  if (sameCode.length === 1 && !exact.length)
+    return {
+      status: 'review',
+      candidates,
+      reason: 'Identifier matches but edition, explicit rating or length differs',
+    }
   if (exact.length || strong.length === 1)
     return {
       status: 'ready',

@@ -72,6 +72,7 @@ test('desktop QR is single-use and the paired phone cannot invoke sensitive oper
     'spotify',
     'spotify-import',
     'connector-demo',
+    'sample-like',
     'spotify-plan',
     'spotify-begin',
     'apple',

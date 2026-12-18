@@ -1,3 +1,4 @@
+import { enqueue, stopJob, retry, transient, signature, watchScope, checkInterval } from './watch'
 import { track } from '../src/tracker'
 import { downloadMusic, offlineCount } from './download'
 import { compose, cleanupCandidates, type Mix, type Cleanup, type Tickets } from '../src/studio'
@@ -11,6 +12,7 @@ import { randomUUID } from 'node:crypto'
 import {
   apply,
   match,
+  versionsAgree,
   code,
   defaultOptions,
   scan,
@@ -44,6 +46,8 @@ export function exactOnly(plan: Plan): Selection {
       c.createOnly ||
       c.source.partial ||
       !c.candidates[0] ||
+      !versionsAgree(c.source, c.candidates[0]) ||
+      c.candidates[0].unavailable ||
       code(c.candidates[0]) !== id
     )
       continue
@@ -57,6 +61,7 @@ export class Engine {
   lan = ''
   busy = ''
   private lastTick?: number
+  private baselines = new WeakMap<Schedule, string>()
   private reminded = 0
   get jobs() {
     return [this.state.schedule, ...(this.state.jobs || [])]
@@ -79,6 +84,11 @@ export class Engine {
     readonly providers: (demo: boolean) => Pair,
     readonly now = Date.now,
   ) {
+    if (!state.writing) {
+      let dirty = false
+      for (const job of this.jobs) if (enqueue(job, this.now(), 'restart')) dirty = true
+      if (dirty) this.save()
+    }
     if (state.writing) {
       this.pause()
       const prior = state.writing
@@ -112,10 +122,7 @@ export class Engine {
     this.save()
   }
   pause() {
-    for (const s of this.jobs) {
-      s.enabled = false
-      s.next = null
-    }
+    for (const s of this.jobs) stopJob(s)
   }
   forgetSpotify() {
     this.state.history = this.state.history.filter((h) => h.demo)
@@ -140,11 +147,7 @@ export class Engine {
       delete this.state.journals
       this.state.snapshots = this.state.snapshots?.filter((s) => s.demo)
       this.preview = undefined
-      for (const s of this.jobs)
-        if (!s.demo) {
-          s.enabled = false
-          s.next = null
-        }
+      for (const s of this.jobs) if (!s.demo) stopJob(s)
       this.state.inbox = this.state.inbox?.filter((x) => x.schedule.demo)
       delete this.state.shortcut
       this.save()
@@ -215,14 +218,15 @@ export class Engine {
       throw Error('Enter a short schedule name.')
     if (input?.enabled === false) {
       const s = this.job(name)
-      s.enabled = false
-      s.next = null
+      stopJob(s)
       this.save()
       return
     }
     const options = readOptions(input)
     this.assertMode(input.demo)
     this.permissions(input.demo, options)
+    if (!input.demo && this.state.spotifyImport && input.watch)
+      throw Error('Library watching requires a live connection or demo libraries.')
     if (!input.demo && this.state.spotifyImport && input.mode !== 'review')
       throw Error('Schedules using imported Spotify data are preview only.')
     if (
@@ -234,6 +238,7 @@ export class Engine {
     const updated: Schedule = {
       ...options,
       ...calendar(input),
+      watch: input.watch === true,
       name,
       enabled: true,
       mode: input.mode,
@@ -546,6 +551,78 @@ export class Engine {
     this.preview = undefined
     return this.perform('manual', current.options, current.demo, current, chosen)
   }
+  // Signals carry no song data or write instructions. Reconcile from fresh reads when due.
+  changed(demo: boolean, categories: Options['categories'], source?: Schedule) {
+    let dirty = false
+    for (const job of this.jobs)
+      if (job !== source && job.demo === demo && watchScope(job).some((c) => categories.includes(c)))
+        if (enqueue(job, this.now(), 'change')) dirty = true
+    if (dirty) this.save()
+  }
+  async sampleLike(name: string) {
+    this.assertIdle()
+    const s = this.job(name)
+    if (!s.demo || !s.enabled || !s.watch || !watchScope(s).includes('favorites'))
+      throw Error('Enable a demo watch for favorites first.')
+    this.busy = 'Adding a sample like'
+    try {
+      const demo = this.providers(true).spotify
+      const signal = AbortSignal.timeout(5000)
+      const lib = await demo.read(['favorites'], () => {}, signal)
+      const candidates = await demo.search({ id: '', kind: 'song', name: '', artist: '' }, signal)
+      const item = candidates.find((m) => !m.unavailable && !lib.favorites.some((x) => x.id === m.id))
+      if (!item) throw Error('All sample songs are already liked. Restart the demo worker to reset.')
+      if (this.preview?.demo) this.preview = undefined
+      if (this.ticket?.config.demo) this.ticket = undefined
+      await demo.write({ category: 'favorites' }, [item], () => {})
+      this.changed(true, ['favorites'])
+      return { title: item.name }
+    } finally {
+      this.busy = ''
+    }
+  }
+  private async observe(job: Schedule) {
+    this.assertIdle()
+    this.assertMode(job.demo)
+    this.permissions(job.demo, job)
+    this.busy = 'Checking for library changes'
+    const ctrl = new AbortController()
+    try {
+      const pair = this.providers(job.demo)
+      if (pair.spotify.file) throw Error('Imported music cannot be watched.')
+      const scope = watchScope(job)
+      const [apple, spotify] = await Promise.all([
+        pair.apple.read(scope, this.report, ctrl.signal),
+        pair.spotify.read(scope, this.report, ctrl.signal),
+      ])
+      const digest = signature(job, { apple, spotify })
+      const previous = this.baselines.get(job)
+      if (previous && previous !== digest) enqueue(job, this.now(), 'change')
+      this.baselines.set(job, digest)
+      job.checked = this.now()
+    } catch (error) {
+      const waiting = transient(error) && retry(job, this.now())
+      if (!waiting) stopJob(job)
+      this.record({
+        job: job.name || 'Main',
+        when: this.now(),
+        demo: job.demo,
+        mode: job.mode,
+        trigger: 'change',
+        count: 0,
+        pending: 0,
+        warnings: 1,
+        direction: job.direction,
+        error: waiting
+          ? 'Library check interrupted. A fresh comparison is queued.'
+          : 'Library check failed. Check access and re-enable the schedule.',
+      })
+    } finally {
+      ctrl.abort()
+      this.busy = ''
+      this.save()
+    }
+  }
   async tick() {
     const now = this.now(),
       first = this.lastTick === undefined,
@@ -553,9 +630,9 @@ export class Engine {
     this.lastTick = now
     for (const job of this.jobs)
       if (job.enabled && ((first && job.startup) || (woke && job.wake))) job.next = now
-    const s = this.jobs
-      .filter((j) => j.enabled && j.next !== null && j.next <= now && !quiet(j, now))
-      .sort((a, b) => a.next! - b.next!)[0]
+    const ready = this.jobs.filter((j) => j.enabled && !quiet(j, now))
+    const next = (j: Schedule) => j.queued?.at ?? j.next ?? Infinity
+    const s = ready.filter((j) => next(j) <= now).sort((a, b) => next(a) - next(b))[0]
     const expiry = this.state.credentials.apple?.expires
     if (
       expiry &&
@@ -583,16 +660,21 @@ export class Engine {
         if (this.state.missing) delete this.state.missing.false
       }
     }
-    if (this.busy || !s) return
-    return this.run('timer', s.name)
+    if (this.busy) return
+    if (s) return this.run(s.queued?.attempt ? 'retry' : s.queued ? 'change' : 'timer', s.name)
+    const watch = ready.find(
+      (j) => j.watch && !j.queued && (j.checked === undefined || now - j.checked >= checkInterval),
+    )
+    if (watch) await this.observe(watch)
   }
-  async run(trigger: 'timer' | 'now' = 'now', name = 'Main') {
+  async run(trigger: Exclude<Run['trigger'], 'manual'> = 'now', name = 'Main') {
     this.assertIdle()
     const s = this.job(name)
     if (!s.enabled) throw Error('Enable a schedule first.')
     this.assertMode(s.demo)
     this.permissions(s.demo, s)
-    s.next = due(s, this.now())
+    if (trigger === 'now' || s.next === null || s.next <= this.now()) s.next = due(s, this.now())
+    if (s.watch) enqueue(s, this.now(), 'timer')
     this.save()
     const entry = await this.perform(trigger, s, s.demo)
     if (s.notify && !quiet(s, this.now()))
@@ -631,7 +713,14 @@ export class Engine {
           ctrl.signal,
           this.state.memory?.[String(demo)],
           this.journal(demo),
-          (libs) => this.snapshot(demo, options.categories, libs),
+          (libs) => {
+            this.snapshot(demo, options.categories, libs)
+            const job = options as Schedule
+            if (entry.job && job.watch) {
+              this.baselines.set(job, signature(options, libs))
+              job.checked = this.now()
+            }
+          },
         ))
       if (!approved) this.track(demo, plan)
       entry.warnings = plan.warnings.length
@@ -714,6 +803,23 @@ export class Engine {
           }
         }
       }
+      if (
+        entry.count &&
+        entry.confirmed !== undefined &&
+        entry.confirmed < entry.count &&
+        this.jobs.some((s) => s.enabled && s.watch && s.demo === demo)
+      ) {
+        for (const job of this.jobs) if (job.demo === demo && job.watch) stopJob(job)
+        entry.error =
+          'Could not verify every addition. Watching paused. Check both libraries before resuming.'
+      } else if (entry.count) {
+        this.changed(
+          demo,
+          [...new Set(plan.changes.filter((c) => selected.has(c.key)).map((c) => c.target.category))],
+          entry.job ? (options as Schedule) : undefined,
+        )
+      }
+      if (entry.job) delete (options as Schedule).queued
       entry.pending = Math.max(0, entry.pending - entry.count)
       if (entry.job) {
         const queue = (this.state.inbox || []).filter((x) => (x.schedule.name || 'Main') !== entry.job)
@@ -738,6 +844,15 @@ export class Engine {
           ? message.slice(0, 200)
           : 'Sync interrupted. Check your network and accounts, then scan again.'
       if (this.state.writing || /expired|denied access|authorization failed/.test(entry.error)) this.pause()
+      else if (entry.job && (options as Schedule).watch) {
+        const job = options as Schedule
+        if (transient(err) && retry(job, this.now()))
+          entry.error = 'Connection interrupted. A fresh comparison is queued.'
+        else {
+          stopJob(job)
+          entry.error += ' Schedule paused. Check access before resuming.'
+        }
+      }
     } finally {
       ctrl.abort()
       delete this.state.writing
