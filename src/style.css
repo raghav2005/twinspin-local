@@ -1655,3 +1655,14 @@ details p {
 .months>div>div{background:#c4ffcc;border-radius:6px;margin-bottom:6px}
 @media(max-width:850px){nav svg{display:none}nav{gap:10px}}
 @media(max-width:560px){.counts{grid-template-columns:repeat(2,1fr)}.toolkit{padding:16px}nav button{font-size:.8rem}}
+
+:root[data-theme=dark]{color-scheme:dark;--ink:#f2f1fb;--muted:#bbbcd0;--line:#39394d;--field:#242537;--deep:#c0b4ff;--shadow:none;background:#151522;color:var(--ink)}
+[data-theme=dark] :is(.topbar,.panel,.secondary,dialog,.actions.sticky,.timer-hero,.pair-card,.account,.history-row,.filters,.tabs,input,select,.policies button,.running,.latest,.feedback,.copy-line,.sticky){background:#222334;color:var(--ink);border-color:var(--line)}
+[data-theme=dark] :is(.policies button[aria-pressed=true],.tabs button[aria-pressed=true],.demo-tag,.square:hover,.running:hover){background:#423776;color:white}
+[data-theme=dark] :is(.safety,.square,.help,.sub,nav button,.reason,.muted,.privacy,.local-note){color:var(--muted)}
+[data-theme=dark] :is(nav button[aria-current],.text-btn){color:#bcadff}
+[data-theme=dark] .review{color:#f6cb83}
+[data-theme=dark] .alert{background:#4c3626;color:#ffdda6}
+[data-theme=dark] .direction{background:#f5f4ff;color:#30255c}
+[data-theme=dark] .primary{color:white}
+.artists,.favoriteAlbums{color:#ba4f8f;background:#fae4f5}

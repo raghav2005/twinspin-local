@@ -1,16 +1,18 @@
 {
   "name": "twinspin-local",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node runtime/cli.js",
     "dev": "npm run build && npm start",
+    "test:browser":"node scripts/browser.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build && vite build --ssr server/cli.ts --outDir runtime",
     "verify": "npm test && npm run build && node scripts/smoke.mjs",
     "package": "node scripts/package.mjs",
+    "mac": "bash scripts/mac.sh",
     "apple-token": "node scripts/apple-token.mjs",
     "pair": "node runtime/cli.js pair",
     "service:install": "node runtime/cli.js install",
@@ -19,6 +21,7 @@
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.5",
     "lucide-react": "^0.540.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -26,6 +29,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "playwright": "^1.66.1",
     "tsx": "^4.20.5",
     "typescript": "~5.9.2",
     "vite": "^6.4.0"

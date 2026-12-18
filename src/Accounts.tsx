@@ -1,5 +1,7 @@
 import type { Status } from './contracts'
-import { signOut } from './local'
+import { QRCodeSVG } from 'qrcode.react'
+import { appearance, latest } from './desktop'
+import { call, signOut } from './local'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Settings2, X, ExternalLink, ShieldCheck } from 'lucide-react'
 import { authorizeApple, callback, connectSpotify, disconnect, prepareApple } from './auth'
@@ -77,6 +79,9 @@ export function Accounts({
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(initialError)
+  const [qr, setQR] = useState(''),
+    [release, setRelease] = useState(''),
+    [theme, setTheme] = useState(() => appearance())
   const both = status.connected.apple && status.connected.spotify
   async function run(task: () => Promise<void>) {
     setBusy(true)
@@ -94,6 +99,13 @@ export function Accounts({
     <Modal title="Accounts" close={busy ? () => {} : close}>
       <p className="muted">
         Connect both services on the host computer. Changing accounts pauses live schedules.
+      </p>
+      <p className="sub">
+        {both
+          ? 'Step 3 of 3 · Preview the merge'
+          : status.connected.spotify
+            ? 'Step 2 of 3 · Authorize MusicKit'
+            : 'Step 1 of 3 · Register Spotify and connect'}
       </p>
       {(['spotify', 'apple'] as Service[]).map((s) => (
         <section key={s} className="account">
@@ -139,8 +151,9 @@ export function Accounts({
                 </p>
                 <CopyLine value={callback()} />
                 <p>
-                  Allow library read and modify, private playlist read, and private and public playlist modify
-                  scopes. Copy the client ID. Keep your client secret private.
+                  Allow artist follow read and modify, library read and modify, private playlist read, and
+                  private and public playlist modify scopes. Copy the client ID. Keep your client secret
+                  private.
                 </p>
               </details>
               <label>
@@ -246,6 +259,26 @@ export function Accounts({
           </a>
           . Signing out leaves schedules running.
         </p>
+        {!status.mobile && (
+          <>
+            <button
+              className="text-btn"
+              onClick={() =>
+                run(async () => {
+                  setQR((await call<{ url: string }>('qr')).url)
+                })
+              }
+            >
+              Show one-time iPhone QR code
+            </button>
+            {qr && (
+              <div>
+                <QRCodeSVG value={qr} size={184} marginSize={4} />
+                <p>Scan with Camera within ten minutes. Anyone who scans can pair.</p>
+              </div>
+            )}
+          </>
+        )}
         <button className="text-btn" onClick={() => run(() => signOut())}>
           Sign out here
         </button>
@@ -255,6 +288,34 @@ export function Accounts({
           </button>
         )}
       </details>
+      <div className="toolkit">
+        <label>
+          Appearance{' '}
+          <select value={theme} onChange={(e) => setTheme(appearance(e.target.value))}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <button
+          className="text-btn"
+          onClick={() => run(async () => setRelease(await latest(status.version)))}
+        >
+          Check GitHub for updates · v{status.version}
+        </button>
+        {release && (
+          <p>
+            {release}{' '}
+            <a
+              href="https://github.com/raghav2005/twinspin-local/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Releases
+            </a>
+          </p>
+        )}
+      </div>
       <div className="modal-footer">
         {!demo && (
           <button

@@ -61,13 +61,17 @@ export class Vault {
   readonly state: State
   private readonly key: Buffer
   private readonly file: string
-  constructor(readonly dir: string) {
+  constructor(
+    readonly dir: string,
+    desktopKey?: Buffer,
+  ) {
     privateDirectory(dir)
     this.file = join(dir, 'state.enc')
     const keyFile = join(dir, 'device.key')
-    if (!existsSync(keyFile) && !existsSync(this.file))
+    if (desktopKey && desktopKey.length !== 32) throw Error('Keychain key unavailable.')
+    if (!desktopKey && !existsSync(keyFile) && !existsSync(this.file))
       writeFileSync(keyFile, randomBytes(32), { flag: 'wx', mode: 0o600 })
-    this.key = readFileSync(keyFile)
+    this.key = desktopKey ?? readFileSync(keyFile)
     if (!existsSync(this.file)) {
       this.state = blank()
       this.save()

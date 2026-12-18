@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { version } from '../package.json'
 import { appleCredential, exchange } from './providers'
 import type { Engine } from './engine'
-import type { Vault } from './vault'
+import { issueCode, type Vault } from './vault'
 import type { Status } from '../src/contracts'
 
 const mime: Record<string, string> = {
@@ -143,6 +143,9 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
             else throw Error('Unknown service.')
           })
           break
+        case '/api/qr':
+          if (mobile || !engine.lan) throw Error('Configure private HTTPS on your host first.')
+          return respond(200, { url: engine.lan + '/#pair=' + issueCode(vault.dir) })
         case '/api/inventory':
           return respond(200, await engine.inventory(input.demo))
         case '/api/backups':
@@ -205,6 +208,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         history: state.history.map(({ details, ...h }) => h),
         profiles: state.profiles || [],
         busy: engine.busy,
+        progress: state.writing?.count,
         schedule: state.schedule,
         jobs: engine.jobs,
         inbox: state.inbox || [],

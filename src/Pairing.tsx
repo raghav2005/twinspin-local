@@ -6,7 +6,11 @@ import { Badge } from './Records'
 import { ArrowLeftRight } from 'lucide-react'
 
 export function Pairing({ ready, error }: { ready: () => Promise<void>; error: string }) {
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(() => {
+    const key = location.hash.match(/^#pair=([A-F0-9-]{14})$/)?.[1]
+    if (key) history.replaceState({}, '', location.pathname)
+    return key || ''
+  })
   const [issue, setIssue] = useState('')
   const [busy, setBusy] = useState(false)
   return (

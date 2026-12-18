@@ -50,7 +50,7 @@ jobs:
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [verify, docker]
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 10
     permissions:
       contents: write
@@ -65,9 +65,9 @@ jobs:
       - name: Check tag matches the package
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
-      - run: npm run build && npm run package
+      - run: npm run build && npm run package && npm run mac
       - name: Publish the verified app and checksum to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Twinspin Local $GITHUB_REF_NAME" --notes-file CHANGELOG.md release/*.zip release/*.sha256
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Twinspin Local $GITHUB_REF_NAME" --notes-file CHANGELOG.md release/*.zip release/*.dmg release/*.sha256

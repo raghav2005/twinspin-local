@@ -50,6 +50,7 @@ export function exactOnly(plan: Plan): Selection {
 
 type Preview = { id: string; plan: Plan; pair: Pair; options: Options; demo: boolean; until: number }
 export class Engine {
+  lan = ''
   busy = ''
   private lastTick?: number
   private reminded = 0

@@ -1,3 +1,4 @@
+import { createInterface } from 'node:readline'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve, join } from 'node:path'
@@ -21,7 +22,7 @@ const origin = 'http://127.0.0.1:' + port
 function printCode() {
   console.log('Pairing code (10 minutes, single use): ' + issueCode(dir))
 }
-function start() {
+function start(desktopKey?: Buffer) {
   if (!existsSync(join(root, 'dist', 'index.html'))) throw Error('Run npm run build first.')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const lock = join(dir, 'worker.pid')
@@ -42,7 +43,7 @@ function start() {
       if (readFileSync(lock, 'utf8') === String(process.pid)) unlinkSync(lock)
     } catch {}
   })
-  const vault = new Vault(dir),
+  const vault = new Vault(dir, desktopKey),
     sample = demoPair()
   const engine = new Engine(
     vault.state,
@@ -63,6 +64,7 @@ function start() {
     )
       throw Error('Use a private IPv4 address and an unprivileged HTTPS port in lan.json.')
     const url = 'https://' + ip + ':' + tlsPort
+    engine.lan = url
     const lan = createTLS(
       { cert: readFileSync(cert), key: readFileSync(key) },
       handler(engine, vault, webRoot, url, origin),
@@ -75,6 +77,28 @@ function start() {
   server.listen(port, process.env.TWINSPIN_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () => {
     console.log('Twinspin Local: ' + origin + '/')
     if (command === 'start') printCode()
+    if (command === 'desktop') {
+      const status = () =>
+        console.log(
+          'Status ' +
+            (engine.busy
+              ? 'Syncing'
+              : (engine.state.schedule.enabled ? 'Main enabled' : 'Main paused') +
+                ' · ' +
+                (engine.state.inbox?.length || 0) +
+                ' pending'),
+        )
+      desktop!.on('line', (line) => {
+        if (line === 'pair') printCode()
+        if (line === 'run')
+          void engine
+            .run()
+            .then(status)
+            .catch(() => console.log('Status Check the Main schedule'))
+      })
+      status()
+      setInterval(status, 5000)
+    }
     const check = () =>
       engine.tick().catch(() => {
         console.error('Schedule failed. Check the local data directory.')
@@ -85,7 +109,11 @@ function start() {
   })
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0))
 }
-if (command === 'install' || command === 'remove') configureService(root, dir, command === 'install')
+const desktop = command === 'desktop' ? createInterface({ input: process.stdin }) : undefined
+if (desktop) {
+  desktop.once('line', (line) => start(Buffer.from(line, 'base64')))
+  desktop.on('close', () => process.exit(0))
+} else if (command === 'install' || command === 'remove') configureService(root, dir, command === 'install')
 else if (command === 'pair') printCode()
 else if (command === 'start' || command === 'daemon') start()
 else throw Error('Use start, pair, install, remove or daemon.')

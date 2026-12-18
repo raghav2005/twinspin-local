@@ -16,8 +16,21 @@ import { Badge } from './Records'
 import { Modal } from './Accounts'
 
 function MediaLink({ item }: { item: Media }) {
+  const image =
+    item.art && /^https:\/\/([a-z0-9-]+\.)*(mzstatic\.com|scdn\.co)\//i.test(item.art) ? (
+      <img
+        src={item.art}
+        alt=""
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        width="36"
+        height="36"
+        style={{ verticalAlign: 'middle', marginRight: 8, borderRadius: 7 }}
+      />
+    ) : null
   return item.url ? (
     <a className="media-link" href={item.url} target="_blank" rel="noreferrer">
+      {image}
       {item.name} <ExternalLink size={13} />
     </a>
   ) : (

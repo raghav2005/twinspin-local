@@ -1,3 +1,4 @@
+import { appearance } from './desktop'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -82,7 +83,7 @@ function Root() {
     void boot()
     const timer = setInterval(() => {
       if (paired() && !document.hidden) void refresh()
-    }, 5000)
+    }, 2000)
     return () => {
       clearInterval(timer)
       window.removeEventListener('unpaired', unpair)
@@ -415,7 +416,7 @@ function App({
                 Cancel scan
               </button>
             ) : (
-              <p>{completed} submitted. Keep this window open.</p>
+              <p>{data.progress ?? completed} submitted. Keep this window open.</p>
             )}
           </section>
         )}
@@ -580,4 +581,5 @@ function App({
     </>
   )
 }
+appearance()
 createRoot(document.getElementById('root')!).render(<Root />)
