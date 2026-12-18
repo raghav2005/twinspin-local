@@ -67,6 +67,10 @@ export function demoPair(): Pair {
             : m.kind === item.kind && norm(m.name + ' ' + m.artist).includes(norm(item.name)),
         )
       },
+      remove: async (items) => {
+        for (const k of ['albums', 'favorites'] as const)
+          lib[k] = lib[k].filter((m) => !items.some((x) => x.id === m.id))
+      },
       write: async (target, items, progress) => {
         if (target.listName) {
           let list = lib.playlists.find((p) => norm(p.name) === norm(target.listName!))

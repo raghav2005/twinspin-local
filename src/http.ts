@@ -2,7 +2,7 @@ import { services, type Service } from './sync'
 export const base = { spotify: 'https://api.spotify.com', apple: 'https://api.music.apple.com' }
 export type Requester = (
   path: string,
-  init?: { method?: 'POST' | 'PUT'; body?: unknown; signal?: AbortSignal },
+  init?: { method?: 'POST' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal },
 ) => Promise<any>
 export function requester(service: Service, headers: () => Promise<Record<string, string>>): Requester {
   return async (path, { method, body, signal } = {}) => {

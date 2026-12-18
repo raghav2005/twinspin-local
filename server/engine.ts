@@ -1,3 +1,4 @@
+import { compose, cleanupCandidates, type Mix, type Cleanup, type Tickets } from '../src/studio'
 import { restore } from './restore'
 import type { Row, Snapshot } from '../src/archive'
 import { calendar, due, quiet, notify } from './calendar'
@@ -66,6 +67,7 @@ export class Engine {
     this.state.inbox = this.state.inbox?.filter((x) => (x.schedule.name || 'Main') !== name)
     this.save()
   }
+  private ticket?: Tickets & { config: Cleanup; until: number; session: string }
   private preview?: Preview
   private abort?: AbortController
   constructor(
@@ -106,6 +108,8 @@ export class Engine {
     this.busy = 'Updating accounts'
     try {
       await task()
+      this.ticket = undefined
+      for (const h of this.state.history) if (!h.demo) delete h.undo
       delete this.state.memory
       delete this.state.journals
       this.state.snapshots = this.state.snapshots?.filter((s) => s.demo)
@@ -248,6 +252,116 @@ export class Engine {
       ctrl.abort()
       this.busy = ''
       this.abort = undefined
+    }
+  }
+  private getSnapshot(demo: boolean, when: number) {
+    const s = this.state.snapshots?.find((s) => s.demo === demo && s.when === when)
+    if (!s) throw Error('Snapshot expired. Compare again.')
+    return s
+  }
+  async compose(demo: boolean, mix: Mix) {
+    this.assertIdle()
+    this.assertMode(demo)
+    this.busy = 'Matching playlist copies'
+    const ctrl = new AbortController()
+    this.abort = ctrl
+    try {
+      const pair = this.providers(demo),
+        plan = await compose(pair, this.getSnapshot(demo, mix.when), mix, ctrl.signal),
+        id = randomUUID()
+      this.preview = { id, plan, pair, demo, options: defaultOptions, until: this.now() + 1800000 }
+      return { id, plan }
+    } finally {
+      this.busy = ''
+      this.abort = undefined
+      ctrl.abort()
+    }
+  }
+  private async compareCleanup(config: Cleanup, pair: Pair) {
+    const { demo, when, category } = config
+    if (!['favorites', 'albums'].includes(category)) throw Error('Check the collection.')
+    const snap = this.getSnapshot(demo, when),
+      signal = AbortSignal.timeout(120000)
+    const [apple, spotify] = await Promise.all([
+      pair.apple.read([category], this.report, signal),
+      pair.spotify.read([category], this.report, signal),
+    ])
+    const undo = this.state.history
+      .find((h) => h.demo === demo && !h.error && h.undo?.some((i) => i.category === category))
+      ?.undo?.filter((i) => i.category === category)
+      .map((i) => i.id)
+    return { ...cleanupCandidates(snap, { apple, spotify }, config, undo), apple, spotify }
+  }
+  async cleanup(config: Cleanup, session: string) {
+    this.assertIdle()
+    this.assertMode(config.demo)
+    this.busy = 'Checking removal candidates'
+    this.ticket = undefined
+    try {
+      const { choices, manual } = await this.compareCleanup(config, this.providers(config.demo))
+      const data = { id: randomUUID(), choices, manual }
+      this.ticket = { ...data, config, until: this.now() + 300000, session }
+      return data
+    } finally {
+      this.busy = ''
+    }
+  }
+  async remove(id: string, chosen: number[], phrase: string, session: string) {
+    this.assertIdle()
+    const t = this.ticket
+    if (
+      !t ||
+      session !== t.session ||
+      id !== t.id ||
+      this.now() >= t.until ||
+      !Array.isArray(chosen) ||
+      !chosen.length ||
+      chosen.length > 40 ||
+      new Set(chosen).size !== chosen.length ||
+      chosen.some((n) => !Number.isInteger(n) || !t.choices[n]) ||
+      phrase !== 'REMOVE ' + chosen.length
+    )
+      throw Error('Check the confirmation. Select up to 40 items and compare again.')
+    this.ticket = undefined
+    this.preview = undefined
+    const { demo, category } = t.config
+    this.assertMode(demo)
+    this.busy = 'Rechecking Spotify removals'
+    try {
+      const pair = this.providers(demo),
+        { choices, apple, spotify } = await this.compareCleanup(t.config, pair)
+      const items = chosen.map((i) => t.choices[i])
+      if (
+        !pair.spotify.remove ||
+        !items.every((m) => choices.some((x) => x.id === m.id && code(m) === code(x)))
+      )
+        throw Error('Library changed. No removals sent.')
+      this.pause()
+      this.snapshot(demo, [category], { apple, spotify })
+      this.save()
+      const record: Run = {
+        demo,
+        when: this.now(),
+        direction: 'apple',
+        trigger: 'manual',
+        mode: 'approved',
+        count: 0,
+        pending: 0,
+        warnings: 0,
+        details: items.map((m) => 'Removal · ' + m.name + ' · ' + m.artist),
+      }
+      try {
+        await pair.spotify.remove(items)
+        record.removed = items.length
+      } catch {
+        record.error = 'Spotify removal uncertain. Verify before retrying.'
+        throw Error(record.error)
+      } finally {
+        this.record(record)
+      }
+      return { count: items.length }
+    } finally {
+      this.busy = ''
     }
   }
   async restore(demo: boolean, rows: Row[]) {
@@ -416,6 +530,7 @@ export class Engine {
       )
       entry.pending = plan.changes.length
       if (selected.size) {
+        this.ticket = undefined
         // Consume outstanding plans before the first write, also across crashes.
         this.preview = undefined
         this.state.writing = entry
@@ -423,6 +538,16 @@ export class Engine {
         await apply(pair, plan, selected, this.report, (count) => {
           entry.count = count
           this.save()
+        })
+        entry.undo = plan.changes.flatMap((c) => {
+          const pick = selected.get(c.key)
+          const category = c.target.category
+          return pick !== undefined &&
+            c.to === 'spotify' &&
+            !c.target.listName &&
+            (category === 'favorites' || category === 'albums')
+            ? [{ category, id: c.candidates[pick].id }]
+            : []
         })
         const book = this.journal(demo)
         for (const c of plan.changes)

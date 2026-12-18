@@ -56,6 +56,7 @@ export type Library = {
   canSeparateFavorites?: boolean
 }
 export type Target = {
+  repeat?: boolean
   description?: string
   public?: boolean
   category: Category
@@ -76,6 +77,7 @@ export type Change = {
 export type Selection = Map<string, number>
 export type Report = (message: string) => void
 export type Provider = {
+  remove?: (items: Media[]) => Promise<void>
   read: (categories: Category[], report: Report, signal: AbortSignal) => Promise<Library>
   search: (source: Media, signal: AbortSignal) => Promise<Media[]>
   write: (target: Target, items: Media[], progress: (n: number) => void) => Promise<void>
@@ -399,7 +401,7 @@ export function batches(plan: Plan, selected: Selection) {
     const key = JSON.stringify([c.to, c.target.category, c.target.listName])
     if (!groups.has(key)) groups.set(key, { to: c.to, target: c.target, items: new Map() })
     const m = c.candidates[pick]
-    if (!c.createOnly) groups.get(key)!.items.set(m.id, m)
+    if (!c.createOnly) groups.get(key)!.items.set(c.target.repeat ? c.key : m.id, m)
   }
   return [...groups.values()].map((g) => ({ ...g, items: [...g.items.values()] }))
 }

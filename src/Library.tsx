@@ -11,6 +11,8 @@ import {
   type Row,
 } from './archive'
 import { categories, norm, services, type Category, type Service, type Media } from './sync'
+import { Studio } from './StudioPanel'
+import type { Mix } from './studio'
 import { Recap } from './Year'
 export function RunDetails({ when }: { when: number }) {
   const [rows, setRows] = useState<string[]>([])
@@ -32,7 +34,17 @@ export function RunDetails({ when }: { when: number }) {
     </details>
   )
 }
-export function LibraryPage({ demo, restore }: { demo: boolean; restore: (rows: Row[]) => void }) {
+export function LibraryPage({
+  demo,
+  restore,
+  compose,
+  mobile,
+}: {
+  demo: boolean
+  restore: (rows: Row[]) => void
+  compose: (m: Mix) => void
+  mobile: boolean
+}) {
   const [snap, setSnap] = useState<Snapshot>(),
     [backups, setBackups] = useState<Snapshot[]>([]),
     [error, setError] = useState(''),
@@ -260,6 +272,7 @@ export function LibraryPage({ demo, restore }: { demo: boolean; restore: (rows: 
           </>
         )}
       </section>
+      {snap && <Studio key={snap.when} snap={snap} compose={compose} mobile={mobile} />}
       <Recap />
     </>
   )

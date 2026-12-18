@@ -94,6 +94,18 @@ export function spotifyProvider(api: Requester): Provider {
       }
       return search((m.name + ' ' + m.artist).slice(0, 230))
     },
+    async remove(items) {
+      if (
+        !items.length ||
+        items.length > 40 ||
+        items.some((m) => !['album', 'song'].includes(m.kind) || !/^[a-zA-Z0-9]+$/.test(m.id))
+      )
+        throw Error('Check removal selection.')
+      const uris = items
+        .map((m) => 'spotify:' + (m.kind === 'album' ? 'album' : 'track') + ':' + m.id)
+        .join(',')
+      await api('/v1/me/library?' + new URLSearchParams({ uris }), { method: 'DELETE' })
+    },
     async write(target, items, progress) {
       if (!target.listName) {
         for (const batch of chunks(items, 40)) {

@@ -24,6 +24,8 @@ export const initialSchedule: Schedule = {
   next: null,
 }
 export type Run = {
+  undo?: { category: 'favorites' | 'albums'; id: string }[]
+  removed?: number
   details?: string[]
   job?: string
   confirmed?: number

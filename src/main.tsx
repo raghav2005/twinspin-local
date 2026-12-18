@@ -167,7 +167,12 @@ function App({
     else set.add(c)
     setOptions({ ...options, categories: [...set] })
   }
-  async function preview(request: Options = options, sample = demo, rows?: Row[]) {
+  async function preview(
+    request: Options = options,
+    sample = demo,
+    rows?: Row[],
+    mix?: import('./studio').Mix,
+  ) {
     if (!sample && !active) {
       openAccounts()
       return
@@ -177,7 +182,8 @@ function App({
     setScreen('reading')
     setError('')
     try {
-      const next = await call<{ id: string; plan: Plan }>(rows ? 'restore' : 'preview', {
+      const next = await call<{ id: string; plan: Plan }>(mix ? 'compose' : rows ? 'restore' : 'preview', {
+        mix,
         options: request,
         demo: sample,
         rows,
@@ -281,7 +287,13 @@ function App({
       </header>
       <main>
         {screen === 'library' && (
-          <LibraryPage key={String(demo)} demo={demo} restore={(rows) => preview(options, demo, rows)} />
+          <LibraryPage
+            mobile={data.mobile}
+            compose={(mix) => preview(options, demo, undefined, mix)}
+            key={String(demo)}
+            demo={demo}
+            restore={(rows) => preview(options, demo, rows)}
+          />
         )}
         {screen === 'schedule' && (
           <Schedule status={data} demo={demo} refresh={refresh} options={options} inspect={preview} />
@@ -509,7 +521,9 @@ function App({
                     </div>
                     <span className="push">
                       {h.error ? 'Stopped · ' : ''}
-                      {h.count} {h.count === 1 ? 'addition' : 'additions'}
+                      {h.removed
+                        ? h.removed + ' removals'
+                        : h.count + ' ' + (h.count === 1 ? 'addition' : 'additions')}
                     </span>
                   </div>
                 ))

@@ -107,7 +107,15 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
       const { state } = vault
       if (
         mobile &&
-        ['/api/spotify', '/api/apple', '/api/disconnect', '/api/revoke', '/api/shortcut'].includes(path)
+        [
+          '/api/spotify',
+          '/api/apple',
+          '/api/disconnect',
+          '/api/revoke',
+          '/api/cleanup',
+          '/api/remove',
+          '/api/shortcut',
+        ].includes(path)
       )
         return respond(403, { error: 'Manage provider accounts on the host computer.' })
       switch (path) {
@@ -160,6 +168,12 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
             200,
             (state.snapshots || []).find((s) => s.demo === input.demo && s.when === input.when) || null,
           )
+        case '/api/compose':
+          return respond(200, await engine.compose(input.demo, input.mix))
+        case '/api/cleanup':
+          return respond(200, await engine.cleanup(input, token))
+        case '/api/remove':
+          return respond(200, await engine.remove(input.id, input.chosen, input.phrase, token))
         case '/api/restore':
           return respond(200, await engine.restore(input.demo, input.rows))
         case '/api/details':
@@ -205,7 +219,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         version,
         origin: localOrigin,
         connected: engine.connected,
-        history: state.history.map(({ details, ...h }) => h),
+        history: state.history.map(({ details, undo, ...h }) => h),
         profiles: state.profiles || [],
         busy: engine.busy,
         progress: state.writing?.count,
