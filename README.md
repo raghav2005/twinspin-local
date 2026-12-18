@@ -6,7 +6,7 @@ Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs
 
 ## Start in three steps
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.4.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.5.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 

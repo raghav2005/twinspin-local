@@ -16,6 +16,7 @@ export const initialSchedule: Schedule = {
   next: null,
 }
 export type Run = {
+  confirmed?: number
   when: number
   demo: boolean
   direction: Options['direction']

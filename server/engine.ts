@@ -1,3 +1,4 @@
+import { journal, mark, verifyWrites } from '../src/reconcile'
 import { rules, matchKey, type Profile } from '../src/rules'
 import { libraryList, norm, categories } from '../src/sync'
 import { randomUUID } from 'node:crypto'
@@ -86,6 +87,7 @@ export class Engine {
     try {
       await task()
       delete this.state.memory
+      delete this.state.journals
       this.preview = undefined
       if (!this.state.schedule.demo) this.pause()
       this.save()
@@ -179,6 +181,12 @@ export class Engine {
   cancel() {
     this.abort?.abort()
   }
+  private journal(demo: boolean) {
+    const book = ((this.state.journals ??= {})[String(demo)] ??= journal())
+    for (const [key, v] of Object.entries(book.cache)) if (v.until < Date.now()) delete book.cache[key]
+    book.cache = Object.fromEntries(Object.entries(book.cache).slice(-3000))
+    return book
+  }
   async inspect(options: Options, demo: boolean) {
     this.assertIdle()
     this.assertMode(demo)
@@ -189,7 +197,15 @@ export class Engine {
     this.busy = 'Reading libraries'
     this.preview = undefined
     try {
-      const plan = await scan(pair, clean, this.report, ctrl.signal, this.state.memory?.[String(demo)])
+      const plan = await scan(
+        pair,
+        clean,
+        this.report,
+        ctrl.signal,
+        this.state.memory?.[String(demo)],
+        this.journal(demo),
+      )
+      this.save()
       const id = randomUUID()
       this.preview = { id, plan, pair, options: clean, demo, until: this.now() + 1800000 }
       return { id, plan }
@@ -259,7 +275,14 @@ export class Engine {
       const pair = approved?.pair || this.providers(demo)
       const plan =
         approved?.plan ||
-        (await scan(pair, options, this.report, ctrl.signal, this.state.memory?.[String(demo)]))
+        (await scan(
+          pair,
+          options,
+          this.report,
+          ctrl.signal,
+          this.state.memory?.[String(demo)],
+          this.journal(demo),
+        ))
       entry.warnings = plan.warnings.length
       const selected = chosen || (mode === 'exact' ? exactOnly(plan) : new Map<string, number>())
       if (!chosen && !demo) {
@@ -284,6 +307,19 @@ export class Engine {
           entry.count = count
           this.save()
         })
+        const book = this.journal(demo)
+        for (const c of plan.changes)
+          if (selected.has(c.key)) book.seen[mark(c.to, c.target, c.source)] = true
+        if (options.verify !== false) {
+          this.report('Verifying destination libraries')
+          try {
+            entry.confirmed = await verifyWrites(pair, plan, selected, ctrl.signal)
+            if (entry.confirmed < entry.count) entry.warnings++
+          } catch {
+            entry.warnings++
+            entry.confirmed = 0
+          }
+        }
         if (chosen) {
           const saved = ((this.state.memory ??= {})[String(demo)] ??= {})
           for (const [key, index] of chosen) {

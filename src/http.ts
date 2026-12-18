@@ -13,15 +13,28 @@ export function requester(service: Service, headers: () => Promise<Record<string
       signal?.throwIfAborted()
       const credentials = await headers()
       const timeout = AbortSignal.timeout(35000)
-      const response = await fetch(url, {
-        method: method || 'GET',
-        body: body === undefined ? undefined : JSON.stringify(body),
-        headers: { ...credentials, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-        redirect: 'error',
-        credentials: 'omit',
-        cache: 'no-store',
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      })
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)))
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: method || 'GET',
+          body: body === undefined ? undefined : JSON.stringify(body),
+          headers: { ...credentials, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+          redirect: 'error',
+          credentials: 'omit',
+          cache: 'no-store',
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        })
+      } catch (e) {
+        if (method || signal?.aborted || attempt >= 2) throw e
+        await wait()
+        continue
+      }
+      if (!method && [502, 503, 504].includes(response.status) && attempt < 2) {
+        await response.body?.cancel()
+        await wait()
+        continue
+      }
       if (response.ok) {
         const raw = await response.text()
         return raw.trim() ? JSON.parse(raw) : {}

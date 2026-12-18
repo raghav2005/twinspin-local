@@ -462,6 +462,12 @@ function App({
                             ? 'Scheduled additions'
                             : 'Scheduled preview'}
                       </span>
+                      {h.confirmed !== undefined && (
+                        <span className="sub">
+                          {h.confirmed} of {h.count} confirmed by rereading the destination
+                          {h.confirmed < h.count ? ' · scan again after processing' : ''}
+                        </span>
+                      )}
                       {h.error && <span className="reason review">{h.error}</span>}
                       {h.pending > 0 && (
                         <span className="sub">

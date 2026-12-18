@@ -1,3 +1,4 @@
+import { mark, prefer, type Journal } from './reconcile'
 import { included, offlineName } from './filters'
 import { matchKey, type Memory, type Rules } from './rules'
 export type Service = 'spotify' | 'apple'
@@ -165,6 +166,7 @@ export async function scan(
   report: Report,
   signal: AbortSignal,
   memory: Memory = {},
+  journal?: Journal,
 ) {
   const wanted = new Set(options.categories)
   const scope = [...wanted]
@@ -207,8 +209,15 @@ export async function scan(
         if (!included(source, options)) continue
         if (seen.has(identity(source))) continue
         seen.add(identity(source))
+        const token = mark(to, target, source)
         if (contains(source, native)) {
+          if (journal) journal.seen[token] = true
           present++
+          continue
+        }
+        const removed = journal?.seen[token] === true
+        if (removed && options.conflicts === 'respect') {
+          warnings.push('Kept previous removal: ' + source.name)
           continue
         }
         const base = { source, target, to, key: String(changes.length) }
@@ -217,12 +226,22 @@ export async function scan(
           continue
         }
         const cacheKey = to + ':' + source.kind + ':' + source.id
-        if (!native && !cache.has(cacheKey)) cache.set(cacheKey, await pair[to].search(source, signal))
+        if (!native && !cache.has(cacheKey)) {
+          const ref = JSON.stringify([cacheKey, source.code, source.artist, source.name, source.ms])
+          const saved = journal?.cache[ref]
+          const hits =
+            options.incremental !== false && saved && saved.until > Date.now()
+              ? saved.items
+              : await pair[to].search(source, signal)
+          if (journal && hits.length && !saved?.items?.includes(hits[0]))
+            journal.cache[ref] = { items: hits, until: Date.now() + 86400000 }
+          cache.set(cacheKey, prefer(source, hits, options))
+        }
         const remembered = native ? undefined : memory[matchKey(to, source)]
         const decision = native
           ? { status: 'ready' as Change['status'], candidates: [source], reason: 'Already in this catalog' }
           : match(source, cache.get(cacheKey)!)
-        if (remembered && !source.partial) {
+        if (remembered && !source.partial && (!options.clean || !remembered.explicit)) {
           if (contains(remembered, true)) {
             present++
             continue
@@ -232,6 +251,14 @@ export async function scan(
           decision.reason = 'Your saved match'
         }
         const choice = decision.candidates[0]
+        if (choice && options.strict && !native && (!code(source) || code(source) !== code(choice))) {
+          decision.status = 'review'
+          decision.reason = 'Strict mode · check recording ID'
+        }
+        if (choice && removed && options.conflicts === 'review') {
+          decision.status = 'review'
+          decision.reason = 'Previously present · restore or leave removed?'
+        }
         if (
           decision.status === 'ready' &&
           (contains(choice, true) ||

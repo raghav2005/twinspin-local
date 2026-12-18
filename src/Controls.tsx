@@ -1,3 +1,4 @@
+import { editions } from './reconcile'
 import { kinds } from './filters'
 import { useState } from 'react'
 import { call } from './local'
@@ -255,6 +256,52 @@ export function Controls({
           Apple Music
         </a>
       </p>
+      <h3>Matching & conflicts</h3>
+      <div className="grid-tools">
+        <label>
+          Previously synced, now missing
+          <select
+            value={o.conflicts ?? 'merge'}
+            onChange={(e) => patch({ conflicts: e.target.value as Options['conflicts'] })}
+          >
+            <option value="merge">Merge again (default)</option>
+            <option value="review">Ask before restoring</option>
+            <option value="respect">Respect removal</option>
+          </select>
+        </label>
+        <label>
+          Prefer in suggestions
+          <select
+            value={o.version || ''}
+            onChange={(e) => patch({ version: e.target.value as Options['version'] })}
+          >
+            <option value="">Source edition</option>
+            {editions.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        <input type="checkbox" checked={!!o.strict} onChange={(e) => patch({ strict: e.target.checked })} />{' '}
+        Require review without matching catalog codes
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={o.incremental !== false}
+          onChange={(e) => patch({ incremental: e.target.checked })}
+        />{' '}
+        Reuse recent catalog lookups
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={o.verify !== false}
+          onChange={(e) => patch({ verify: e.target.checked })}
+        />{' '}
+        Recheck destinations after writing
+      </label>
       <h3>Live automatic additions</h3>
       <label>
         Hold for review above{' '}
