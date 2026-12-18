@@ -190,7 +190,8 @@ export function Review({
                     <MediaLink item={c.source} />
                   </strong>
                   <div className="sub">
-                    {c.source.artist} · {services[opposite(c.to)]}
+                    {c.source.artist} ·{' '}
+                    {services[c.reason === 'Already in this catalog' ? c.to : opposite(c.to)]}
                   </div>
                   <div className={'reason ' + c.status}>{c.reason}</div>
                   {!c.createOnly && (

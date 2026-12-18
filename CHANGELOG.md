@@ -1,7 +1,9 @@
-# Twinspin Local 0.9.0 · Ordered copies, playlist mixes and optional removal review
+# Twinspin Local 1.0.0 · Two-way favorites, offline listening and local recap
 
-Under Library, take or open a playlist snapshot. Copy, merge or split playlists creates a private ordered copy on the other service. Choose source lists in playback order. A split size of zero keeps one list. Repeat handling is explicit. Review may skip unavailable tracks, and existing playlists cannot be overwritten.
+Choose Merge favorites & prepare downloads to preview the union of likes and favorites plus private offline playlists. Existing items stay. Scheduled and manual sync remain additive. In Library, the Mac host can request a playlist download from Music. Spotify and iPhone downloads use each app’s own controls.
 
-Sync, profiles, schedules and Shortcuts always remain additive. Advanced removal review starts unchecked and is host-only. Managed comparison checks previously shared likes or albums against both current libraries. Apple-side changes are manual. To mirror Apple favorites or albums to Spotify, first approve an Apple-to-Spotify addition run and then inspect extra Spotify saves against a fresh read. Undo lists saves from the most recent eligible Spotify run. The host checks every selected ID again, takes a snapshot and pauses schedules before sending a single request for up to 40 Spotify removals. A five-minute, single-use confirmation is bound to the paired browser. No audio or playlists are deleted. A future default merge can bring removed saves back. Provider delays may cause false differences. Inspect each item.
+Also included are automatic pairing across observed playlist renames, optional owner-approved cover transfer to new Spotify playlists, a persistent list of unavailable items, cross-catalog checks, per-group progress estimates and a sample year in music. Import your personal streaming histories for a combined recap based on listening time.
 
-[Full guide](https://github.com/raghav2005/twinspin-local/blob/v0.9.0/docs/GUIDE.md) · [Setup](https://github.com/raghav2005/twinspin-local/blob/v0.9.0/docs/LOCAL.md)
+The automated checks use demo accounts, simulated providers and browser tests. Real-account transfers, native permissions and physical-device downloads still require verification. The Apple silicon DMG is ad-hoc signed without notarization. See the setup and testing guides.
+
+[Full guide](https://github.com/raghav2005/twinspin-local/blob/v1.0.0/docs/GUIDE.md) · [Setup](https://github.com/raghav2005/twinspin-local/blob/v1.0.0/docs/LOCAL.md)

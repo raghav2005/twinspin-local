@@ -1,0 +1,24 @@
+# Verification and release checks
+
+All automated runs use synthetic music, simulated provider responses and isolated local directories. No Apple or Spotify account is needed. These tests cannot establish account eligibility, regional availability, device storage, successful streaming authorization or the contents of a real library.
+
+| Check | Coverage |
+| --- | --- |
+| `npm ci && npm run verify` | TypeScript, production UI and worker, provider contracts, merge convergence, removal guards, scheduling, vault, private phone routes, HTTP restart and desktop worker protocol |
+| `npm run package` | Extract the compiled ZIP in a fresh directory and run the HTTP tests against that copy |
+| `npm run test:browser` | Installed Chrome at 1280 and 390 pixels, with a temporary worker and a fresh isolated browser context |
+| `npx playwright install webkit && WEBKIT=1 npm run test:browser` | The same flows in WebKit. This is a browser simulation, with no physical phone involved. |
+| `npm run mac` | After packaging, use Xcode and a standalone Node 24 binary on macOS. Set NODE_BINARY to its absolute path if needed. Compile the menu app, verify its signature, run both smoke tests with the bundled Node, create the DMG and verify it. |
+| Docker job | Build and run Compose on Linux, wait for the local listener and exercise the pairing command |
+
+The browser suite exercises pairing, the offline preview, saved profiles, review and confirmation, scheduling, history, backups, combined listening exports, playlist composition, removal controls starting off and appearance changes. The large-library fixture starts with 2,000 favorites per service and 1,000 shared. It requires 3,000 distinct IDs on each side and zero remaining proposals on another scan. The Music download script is compiled on macOS. The tests substitute the download response and never request real audio.
+
+## Optional real-device validation
+
+1. Review both provider dashboards, sign in locally and check that the visible account pair is the intended one. Keep schedules paused.
+2. Compare and export a private snapshot. Check a small favorite selection and the precise editions. Approve only intended additions. Wait for both apps to finish processing, then compare again.
+3. Test two new personal playlists with different names, link the IDs and rename one. Confirm order, duplicate choices and read-only warnings. Check the optional Apple-to-Spotify cover with artwork you own.
+4. Enable a preview-only schedule and check quiet hours, wake behavior and the inbox. Check iPhone pairing over your trusted private HTTPS connection. A physical device is required to verify Shortcuts, MusicKit prompts and offline listening.
+5. On the Mac, verify Keychain access, the menu bar, and notification permission. Prepare the offline favorites playlist. Request the Music download, then verify completion in Music. Use the native Spotify Download button. Try offline playback on each device separately.
+6. Review real export headers before comparing a recap against your own records. The two providers may use different reporting windows, thresholds and credits.
+7. Keep removals off on real libraries during testing. Exercise removal previews, expiry, authorization and changes during confirmation using the isolated tests.

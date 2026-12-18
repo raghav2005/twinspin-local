@@ -108,11 +108,13 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
       if (
         mobile &&
         [
+          '/api/qr',
           '/api/spotify',
           '/api/apple',
           '/api/disconnect',
           '/api/revoke',
           '/api/cleanup',
+          '/api/download',
           '/api/remove',
           '/api/shortcut',
         ].includes(path)
@@ -152,10 +154,26 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
           })
           break
         case '/api/qr':
-          if (mobile || !engine.lan) throw Error('Configure private HTTPS on your host first.')
+          if (!engine.lan) throw Error('Configure private HTTPS on your host first.')
           return respond(200, { url: engine.lan + '/#pair=' + issueCode(vault.dir) })
+        case '/api/download':
+          return respond(200, await engine.download(input))
+        case '/api/availability':
+          return respond(
+            200,
+            await engine.availability(
+              input.demo,
+              input.when,
+              input.service,
+              input.category,
+              input.mediaId,
+              input.listId,
+            ),
+          )
         case '/api/inventory':
           return respond(200, await engine.inventory(input.demo))
+        case '/api/missing':
+          return respond(200, state.missing?.[String(input.demo)] || [])
         case '/api/backups':
           return respond(
             200,
@@ -217,6 +235,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
       }
       const status: Status = {
         version,
+        mac: process.platform === 'darwin',
         origin: localOrigin,
         connected: engine.connected,
         history: state.history.map(({ details, undo, ...h }) => h),

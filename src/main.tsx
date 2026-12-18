@@ -288,6 +288,7 @@ function App({
       <main>
         {screen === 'library' && (
           <LibraryPage
+            mac={!!data.mac}
             mobile={data.mobile}
             compose={(mix) => preview(options, demo, undefined, mix)}
             key={String(demo)}
@@ -400,6 +401,13 @@ function App({
                 Preview sync
               </button>
             </div>
+            <button
+              className="help"
+              onClick={() => preview({ direction: 'both', categories: ['favorites'], offline: true })}
+            >
+              <Heart size={16} />
+              Merge favorites & prepare downloads
+            </button>
             <button className="help" onClick={() => setHelp(true)}>
               <CircleHelp size={15} />
               How matching works
@@ -450,6 +458,11 @@ function App({
                 ? 'Only the local samples changed. Preview again to see what’s left.'
                 : 'Apple Music can take time to update. Re-scan after the libraries settle to verify the changes.'}
             </p>
+            {options.offline && (
+              <button className="secondary" onClick={() => navigate('library')}>
+                Offline listening options
+              </button>
+            )}
             <div className="row">
               <button className="secondary" onClick={() => navigate('home')}>
                 Back to sync
@@ -547,7 +560,10 @@ function App({
       )}
       {clear && (
         <Modal title="Clear sync history?" close={() => setClear(false)}>
-          <p>This removes the run summaries on this host. Your music stays in both libraries.</p>
+          <p>
+            This removes detailed run history and undo records on this host. Snapshots are retained. Your
+            music stays in both libraries.
+          </p>
           <div className="modal-footer">
             <button className="secondary" onClick={() => setClear(false)}>
               Cancel

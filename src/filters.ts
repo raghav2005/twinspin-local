@@ -10,6 +10,7 @@ export type Filter = {
   formats?: string[]
   smart?: string
   offline?: boolean
+  covers?: boolean
   metadata?: boolean
 }
 export function filterOptions(f: Filter): Filter {
@@ -36,6 +37,7 @@ export function filterOptions(f: Filter): Filter {
     offline: f.offline === true,
     clean: f.clean === true,
     metadata: f.metadata === true,
+    covers: f.covers === true,
   }
 }
 export function included(m: Media, o: Filter, now = Date.now()) {

@@ -3,7 +3,35 @@ import { plays, recap, type Play } from './recap'
 import { services, type Service } from './sync'
 import { download } from './archive'
 const mins = (ms: number) => Math.round(ms / 60000).toLocaleString()
-export function Recap() {
+export function Recap({ demo }: { demo: boolean }) {
+  const [sample, setSample] = useState(false)
+  function examples() {
+    const y = new Date().getFullYear()
+    const songs = [
+      ['Space Song', 'Beach House', 'Depression Cherry'],
+      ['Midnight City', 'M83', 'Hurry Up, We’re Dreaming'],
+      ['Pink + White', 'Frank Ocean', 'Blonde'],
+      ['Dreams', 'Fleetwood Mac', 'Rumours'],
+      ['Intro', 'The xx', 'xx'],
+    ]
+    setYear(y)
+    setSample(true)
+    setError('')
+    const now = Date.now()
+    setEvents(
+      Array.from({ length: 1700 }, (_, i): Play => {
+        const [title, artist, album] = songs[Math.floor(((i * 13) % 101) ** 2 / 2041)]
+        return {
+          title,
+          artist,
+          album,
+          ms: 85000 + ((i * 7919) % 190000),
+          time: Date.UTC(y, i % 12, ((i * 7) % 27) + 1, 12, i % 57, i % 60),
+          service: i % 7 < 4 ? 'spotify' : 'apple',
+        }
+      }).filter((p) => p.time <= now),
+    )
+  }
   const [events, setEvents] = useState<Play[]>([]),
     [year, setYear] = useState(new Date().getFullYear()),
     [error, setError] = useState('')
@@ -13,8 +41,9 @@ export function Recap() {
     try {
       const batch: Play[] = []
       for (const file of files) for (const play of plays(await file.text(), service)) batch.push(play)
-      setEvents((old) => old.concat(batch))
-      if (!events.length && batch.length)
+      setEvents((old) => (sample ? [] : old).concat(batch))
+      setSample(false)
+      if ((!events.length || sample) && batch.length)
         setYear(new Date(batch.reduce((v, p) => Math.max(v, p.time), 0)).getUTCFullYear())
     } catch (e) {
       setError(String(e))
@@ -27,10 +56,15 @@ export function Recap() {
         Combine personal listening exports from both services. Files stay in this page’s memory. Your local
         recap uses playback time and may differ from Wrapped and Replay.
       </p>
+      {demo && !events.length && (
+        <button className="secondary" onClick={examples}>
+          Try sample recap
+        </button>
+      )}
       <div className="grid-tools">
         {(['spotify', 'apple'] as const).map((s) => (
           <label key={s}>
-            {services[s]} · {events.filter((p) => p.service === s).length.toLocaleString()} rows
+            {services[s]} · {events.filter((p) => p.service === s).length.toLocaleString()} imported
             <input
               type="file"
               multiple
@@ -72,12 +106,20 @@ export function Recap() {
             >
               Save recap
             </button>
-            <button className="text-btn" onClick={() => setEvents([])}>
+            <button
+              className="text-btn"
+              onClick={() => {
+                setEvents([])
+                setSample(false)
+              }}
+            >
               Clear files
             </button>
           </div>
           <div className="year">
-            <h3>{year} · Your listening time</h3>
+            <h3>
+              {year} · {sample ? 'Sample listening time' : 'Your listening time'}
+            </h3>
             <strong>{mins(r.total.spotify + r.total.apple)} min</strong>
             <div>
               Spotify {mins(r.total.spotify)} · Apple Music {mins(r.total.apple)} ·{' '}

@@ -37,6 +37,7 @@ export type Media = {
   favorite?: boolean
 }
 export type List = {
+  cover?: string
   description?: string
   id: string
   name: string
@@ -56,6 +57,7 @@ export type Library = {
   canSeparateFavorites?: boolean
 }
 export type Target = {
+  cover?: string
   repeat?: boolean
   description?: string
   public?: boolean
@@ -77,6 +79,7 @@ export type Change = {
 export type Selection = Map<string, number>
 export type Report = (message: string) => void
 export type Provider = {
+  notices?: string[]
   remove?: (items: Media[]) => Promise<void>
   read: (categories: Category[], report: Report, signal: AbortSignal) => Promise<Library>
   search: (source: Media, signal: AbortSignal) => Promise<Media[]>
@@ -287,10 +290,11 @@ export async function scan(
     if (permits('artists')) await compare(src.artists, dest.artists, { category: 'artists' })
     if (from === 'apple' && permits('favoriteAlbums'))
       await compare(apple.favoriteAlbums, spotify.albums, { category: 'favoriteAlbums' })
-    for (const name of [
-      options.smart ? 'Twinspin · ' + options.smart : '',
-      options.offline ? offlineName : '',
-    ].filter(Boolean)) {
+    for (const name of new Set(
+      [options.smart ? 'Twinspin · ' + options.smart : '', options.offline ? offlineName : ''].filter(
+        Boolean,
+      ),
+    )) {
       const matches = dest.playlists.filter((p) => norm(p.name) === norm(name))
       const list = matches[0]
       if (matches.length > 1 || list?.readOnly || list?.public) {
@@ -339,12 +343,17 @@ export async function scan(
         if (p.readOnly || norm(p.name).startsWith('twinspin · ')) continue
         const route = options.routes?.find((r) => r[from] === p.id)
         if (!permits('playlists', route?.direction) || (!route && options.onlyLinked)) continue
-        const pairedId = route?.[to]
+        const link = (s: Service, id: string) => JSON.stringify([s, id])
+        const pairedId = route?.[to] ?? (!route ? journal?.pairs?.[link(from, p.id)] : undefined)
         const matches = dest.playlists.filter((d) =>
           pairedId ? d.id === pairedId : norm(d.name) === norm(p.name),
         )
         if (
           (pairedId && !matches.length) ||
+          (!route &&
+            matches.some(
+              (d) => journal?.pairs?.[link(to, d.id)] && journal.pairs[link(to, d.id)] !== p.id,
+            )) ||
           matches.some((d) => options.routes?.some((r) => r !== route && r[to] === d.id))
         ) {
           warnings.push('Check the saved pairing for ' + p.name)
@@ -362,10 +371,16 @@ export async function scan(
           continue
         }
         const list = matches[0]
+        if (list && journal && !route) {
+          const links = (journal.pairs ??= {})
+          links[link(from, p.id)] = list.id
+          links[link(to, list.id)] = p.id
+        }
         const target: Target = {
           category: 'playlists',
           listName: list?.name ?? p.name,
           description: options.metadata ? p.description : undefined,
+          cover: options.covers && to === 'spotify' && !list ? p.cover : undefined,
           public: list?.public,
           listId: list?.id,
           fingerprint: fingerprint(list?.tracks || []),

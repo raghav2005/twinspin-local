@@ -41,6 +41,7 @@ export type Run = {
 }
 export type Inbox = { schedule: Schedule; when: number; items: string[]; total: number }
 export type Status = {
+  mac?: boolean
   progress?: number
   jobs: Schedule[]
   inbox: Inbox[]

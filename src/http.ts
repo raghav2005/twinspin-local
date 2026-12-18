@@ -2,10 +2,10 @@ import { services, type Service } from './sync'
 export const base = { spotify: 'https://api.spotify.com', apple: 'https://api.music.apple.com' }
 export type Requester = (
   path: string,
-  init?: { method?: 'POST' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal },
+  init?: { method?: 'POST' | 'PUT' | 'DELETE'; body?: unknown; jpeg?: string; signal?: AbortSignal },
 ) => Promise<any>
 export function requester(service: Service, headers: () => Promise<Record<string, string>>): Requester {
-  return async (path, { method, body, signal } = {}) => {
+  return async (path, { method, body, jpeg, signal } = {}) => {
     const url = new URL(path, base[service])
     if (url.origin !== base[service] || !url.pathname.startsWith('/v1/'))
       throw Error('Unexpected music API address.')
@@ -18,8 +18,15 @@ export function requester(service: Service, headers: () => Promise<Record<string
       try {
         response = await fetch(url, {
           method: method || 'GET',
-          body: body === undefined ? undefined : JSON.stringify(body),
-          headers: { ...credentials, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+          body: jpeg ?? (body === undefined ? undefined : JSON.stringify(body)),
+          headers: {
+            ...credentials,
+            ...(jpeg
+              ? { 'Content-Type': 'image/jpeg' }
+              : body === undefined
+                ? {}
+                : { 'Content-Type': 'application/json' }),
+          },
           redirect: 'error',
           credentials: 'omit',
           cache: 'no-store',

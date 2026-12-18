@@ -1,3 +1,4 @@
+import { jpegCover } from './cover'
 import { format } from './filters'
 import { chunks, pages, type Requester } from './http'
 import { code, emptyLibrary, fingerprint, libraryList, norm, type Media, type Provider } from './sync'
@@ -26,6 +27,7 @@ export function spotifyMedia(t: any): Media {
   }
 }
 export function spotifyProvider(api: Requester): Provider {
+  const notices: string[] = []
   let userId = ''
   const lists = (signal?: AbortSignal) => pages(api, '/v1/me/playlists?limit=50', 'items', signal)
   const tracks = async (id: string, signal?: AbortSignal) =>
@@ -33,6 +35,7 @@ export function spotifyProvider(api: Requester): Provider {
       (row) => ({ ...spotifyMedia(row?.item || row?.track), added: row?.added_at }),
     )
   return {
+    notices,
     async read(categories, report, signal) {
       const lib = emptyLibrary()
       report('Reading Spotify')
@@ -141,6 +144,14 @@ export function spotifyProvider(api: Requester): Provider {
           })
         ).id
         if (!id) throw Error('Spotify did not confirm the playlist ID. Scan again.')
+        if (target.cover) {
+          try {
+            const jpeg = await jpegCover(target.cover)
+            await api('/v1/playlists/' + encodeURIComponent(id) + '/images', { method: 'PUT', jpeg })
+          } catch {
+            notices.push('Could not copy artwork for ' + target.listName)
+          }
+        }
         if (!items.length) progress(1)
       }
       for (const batch of chunks(items, 100)) {

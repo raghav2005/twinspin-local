@@ -27,6 +27,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>NSAppleEventsUsageDescription</key><string>Request offline listening for the Twinspin playlist in Music.</string>
 <key>LSUIElement</key><true/>
 <key>CFBundleIconFile</key><string>Twinspin.icns</string>
 </dict></plist>
@@ -43,6 +44,7 @@ codesign --force --sign - "$res/node"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 "$res/node" scripts/smoke.mjs "$res"
+"$res/node" scripts/desktop-smoke.mjs "$res"
 mv "$app" "$stage/image/"
 ln -s /Applications "$stage/image/Applications"
 file="release/Twinspin-v$version-$arch.dmg"

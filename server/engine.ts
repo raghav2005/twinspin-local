@@ -1,3 +1,5 @@
+import { track } from '../src/tracker'
+import { downloadMusic, offlineCount } from './download'
 import { compose, cleanupCandidates, type Mix, type Cleanup, type Tickets } from '../src/studio'
 import { restore } from './restore'
 import type { Row, Snapshot } from '../src/archive'
@@ -8,6 +10,7 @@ import { libraryList, norm, categories } from '../src/sync'
 import { randomUUID } from 'node:crypto'
 import {
   apply,
+  match,
   code,
   defaultOptions,
   scan,
@@ -111,6 +114,7 @@ export class Engine {
       this.ticket = undefined
       for (const h of this.state.history) if (!h.demo) delete h.undo
       delete this.state.memory
+      delete this.state.missing
       delete this.state.journals
       this.state.snapshots = this.state.snapshots?.filter((s) => s.demo)
       this.preview = undefined
@@ -215,8 +219,26 @@ export class Engine {
     else this.state.jobs = [...(this.state.jobs || []).filter((s) => s.name !== name), updated]
     this.save()
   }
+  private segment?: { label: string; start: number }
   private report = (s: string) => {
-    this.busy = s
+    const part = s.match(/^(.+) · (\d+) of (\d+)$/)
+    if (!part) {
+      this.segment = undefined
+      this.busy = s
+      return
+    }
+    if (this.segment?.label !== part[1] || +part[2] === 1)
+      this.segment = { label: part[1], start: this.now() }
+    const done = +part[2] - 1
+    const seconds =
+      done > 0 ? Math.round((((this.now() - this.segment.start) / 1000) * (+part[3] - done)) / done) : 0
+    this.busy =
+      s +
+      (seconds >= 2
+        ? ' · about ' +
+          (seconds >= 60 ? Math.ceil(seconds / 60) + ' min' : seconds + ' sec') +
+          ' left in this group'
+        : '')
   }
   cancel() {
     this.abort?.abort()
@@ -227,10 +249,61 @@ export class Engine {
     book.cache = Object.fromEntries(Object.entries(book.cache).slice(-3000))
     return book
   }
+  private track(demo: boolean, plan: Plan) {
+    const map = (this.state.missing ??= {})
+    map[String(demo)] = track(map[String(demo)] ?? [], plan, this.now())
+  }
   private snapshot(demo: boolean, scope: Options['categories'], libs: Pick<Snapshot, 'apple' | 'spotify'>) {
     const snap = { when: this.now(), demo, scope, ...libs }
     this.state.snapshots = [snap, ...(this.state.snapshots || [])].slice(0, 8)
     return snap
+  }
+  async download(input: { demo: boolean; confirm: boolean }) {
+    this.assertIdle()
+    if (process.platform !== 'darwin' || input.demo !== false || input.confirm !== true)
+      throw Error('Use a connected Mac to request offline listening.')
+    this.assertMode(false)
+    this.busy = 'Checking the offline playlist in Music'
+    try {
+      const lib = await this.providers(false).apple.read(
+        ['playlists'],
+        this.report,
+        AbortSignal.timeout(150000),
+      )
+      return await downloadMusic(offlineCount(lib))
+    } finally {
+      this.busy = ''
+    }
+  }
+  async availability(
+    demo: boolean,
+    when: number,
+    service: 'apple' | 'spotify',
+    category: import('../src/sync').Category,
+    mediaId: string,
+    listId?: string,
+  ) {
+    this.assertIdle()
+    this.assertMode(demo)
+    const s = this.getSnapshot(demo, when)
+    if (!['apple', 'spotify'].includes(service) || !s.scope.includes(category))
+      throw Error('Check the source collection.')
+    const rows =
+      category === 'playlists' || listId
+        ? s[service].playlists.find((p) => p.id === listId)?.tracks
+        : s[service][category]
+    const source = rows?.find((m) => m.id === mediaId)
+    if (!source || source.unavailable) throw Error('Source unavailable for matching.')
+    this.busy = 'Checking the other catalog'
+    try {
+      const to = service === 'spotify' ? 'apple' : 'spotify',
+        provider = this.providers(demo)[to],
+        signal = AbortSignal.timeout(60000)
+      await provider.read([], this.report, signal)
+      return match(source, await provider.search(source, signal))
+    } finally {
+      this.busy = ''
+    }
   }
   async inventory(demo: boolean) {
     this.assertIdle()
@@ -401,6 +474,7 @@ export class Engine {
         this.journal(demo),
         (libs) => this.snapshot(demo, clean.categories, libs),
       )
+      this.track(demo, plan)
       this.save()
       const id = randomUUID()
       this.preview = { id, plan, pair, options: clean, demo, until: this.now() + 1800000 }
@@ -502,6 +576,7 @@ export class Engine {
           this.journal(demo),
           (libs) => this.snapshot(demo, options.categories, libs),
         ))
+      if (!approved) this.track(demo, plan)
       entry.warnings = plan.warnings.length
       const selected = chosen || (mode === 'exact' ? exactOnly(plan) : new Map<string, number>())
       if (!chosen && !demo) {
@@ -539,6 +614,10 @@ export class Engine {
           entry.count = count
           this.save()
         })
+        for (const msg of pair.spotify.notices || []) {
+          entry.details.push(msg)
+          entry.warnings++
+        }
         entry.undo = plan.changes.flatMap((c) => {
           const pick = selected.get(c.key)
           const category = c.target.category

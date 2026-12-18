@@ -13,7 +13,61 @@ import {
 import { categories, norm, services, type Category, type Service, type Media } from './sync'
 import { Studio } from './StudioPanel'
 import type { Mix } from './studio'
+import { Offline } from './Offline'
 import { Recap } from './Year'
+function CatalogLink({
+  snap,
+  category,
+  source,
+  m,
+  listId,
+}: {
+  snap: Snapshot
+  category: Category
+  source: Service
+  m: Media
+  listId?: string
+}) {
+  const [state, setState] = useState(''),
+    [url, setUrl] = useState('')
+  const target = services[source === 'spotify' ? 'apple' : 'spotify']
+  async function check() {
+    setState('Searching…')
+    try {
+      const r = await call<{ status: string; candidates: Media[] }>('availability', {
+        demo: snap.demo,
+        when: snap.when,
+        service: source,
+        category,
+        mediaId: m.id,
+        listId,
+      })
+      setState(
+        r.status === 'ready'
+          ? 'Matched on ' + target
+          : r.status === 'review'
+            ? 'Possible match'
+            : 'No match found',
+      )
+      setUrl(r.candidates[0]?.url || '')
+    } catch {
+      setState('Unavailable. Refresh to retry.')
+    }
+  }
+  if (!state)
+    return (
+      <button className="text-btn" onClick={check}>
+        Check {target}
+      </button>
+    )
+  return url ? (
+    <a href={url} rel="noreferrer" target="_blank">
+      {state} ↗
+    </a>
+  ) : (
+    <span className="sub">{state}</span>
+  )
+}
 export function RunDetails({ when }: { when: number }) {
   const [rows, setRows] = useState<string[]>([])
   return (
@@ -39,11 +93,13 @@ export function LibraryPage({
   restore,
   compose,
   mobile,
+  mac,
 }: {
   demo: boolean
   restore: (rows: Row[]) => void
   compose: (m: Mix) => void
   mobile: boolean
+  mac: boolean
 }) {
   const [snap, setSnap] = useState<Snapshot>(),
     [backups, setBackups] = useState<Snapshot[]>([]),
@@ -54,12 +110,16 @@ export function LibraryPage({
     [list, setList] = useState({ apple: '', spotify: '' }),
     [filter, setFilter] = useState('All'),
     [limit, setLimit] = useState(60)
+  const [missing, setMissing] = useState<import('./tracker').Missing[]>([])
   const load = () =>
     call<Snapshot[]>('backups', { demo })
       .then(setBackups)
       .catch((e) => setError(String(e)))
   useEffect(() => {
     void load()
+    void call<import('./tracker').Missing[]>('missing', { demo })
+      .then(setMissing)
+      .catch((e) => setError(String(e)))
   }, [demo])
   async function open(when?: number) {
     setError('')
@@ -110,6 +170,7 @@ export function LibraryPage({
           {working ? 'Reading…' : 'Compare & back up'}
         </button>
       </div>
+      <Offline mac={mac && !mobile} demo={demo} />
       {error && (
         <p className="alert" role="alert">
           {error}
@@ -228,10 +289,31 @@ export function LibraryPage({
                             {services[s]} ↗{' '}
                           </a>
                         ) : r[s] ? (
-                          services[s] + ' '
+                          <span key={s} className="provider-name">
+                            {services[s]}
+                          </span>
                         ) : (
                           ''
                         ),
+                      )}
+                      {(!r.apple || !r.spotify) && (
+                        <div>
+                          <CatalogLink
+                            key={JSON.stringify([snap.when, category, m.id, list])}
+                            snap={snap}
+                            category={category}
+                            source={r.apple ? 'apple' : 'spotify'}
+                            m={m}
+                            listId={
+                              category === 'playlists'
+                                ? list[r.apple ? 'apple' : 'spotify']
+                                : category === 'songs' && r.spotify
+                                  ? snap.spotify.playlists.find((p) => p.name === 'Twinspin · Library Songs')
+                                      ?.id
+                                  : undefined
+                            }
+                          />
+                        </div>
                       )}
                     </span>
                   </div>
@@ -273,7 +355,29 @@ export function LibraryPage({
         )}
       </section>
       {snap && <Studio key={snap.when} snap={snap} compose={compose} mobile={mobile} />}
-      <Recap />
+      {!!missing.length && (
+        <details className="panel toolkit">
+          <summary>Unavailable items · {missing.length}</summary>
+          <p>
+            Last known skips. Preview or schedule these categories to retry. A new match clears the entry.
+          </p>
+          <div className="scrollbox">
+            {missing.map((m, i) => (
+              <div className="music-row" key={i}>
+                <span>
+                  {m.item.name} · {m.item.artist}
+                  <br />
+                  {services[m.to]} · {m.reason}
+                </span>
+                <span>
+                  {m.attempts} checks · {new Date(m.last).toLocaleDateString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      <Recap demo={demo} />
     </>
   )
 }

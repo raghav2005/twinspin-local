@@ -12,7 +12,7 @@ Search the destination catalog on a preview row. Confirming a manual choice save
 
 Reconnect Spotify to grant artist follow access. Artist matches need review. Apple favorite albums can be saved on Spotify. If Apple omits favorite flags, outbound coverage may be incomplete. Keep Albums off to export only favorite albums. Release formats use available metadata and title hints. Date filters use available addition dates, in UTC, and skip unknown dates. Exclusions match whole artist credits or titles, one per line.
 
-Enable Prepare offline favorites, preview and approve. In Apple Music and Spotify, open Twinspin · Offline favorites and select Download on every device. Streaming subscriptions and space are required. Twinspin cannot download protected audio or control the device’s offline switch. A named smart list also collects the filtered union of favorites on both sides. These lists only grow, regardless of the main direction. New playlists can inherit descriptions. Existing names, artwork and visibility stay intact. Provider APIs do not offer symmetric cover editing.
+Enable Prepare offline favorites, preview and approve. In Apple Music and Spotify, open Twinspin · Offline favorites and select Download on every device. Streaming subscriptions and space are required. On macOS the local app can also request that Music download this playlist. Protected audio stays inside the music apps. A named smart list also collects the filtered union of favorites on both sides. These lists only grow, regardless of the main direction. New playlists can inherit descriptions and an optional Apple-to-Spotify JPEG cover when you own the artwork. Existing names, artwork and visibility stay intact. Provider APIs do not offer symmetric cover editing.
 
 ## 0.5.0 · Conflict choices and verification
 
@@ -49,3 +49,11 @@ Open Accounts for guided setup, theme selection and on-demand GitHub update chec
 Under Library, take or open a playlist snapshot. Copy, merge or split playlists creates a private ordered copy on the other service. Choose source lists in playback order. A split size of zero keeps one list. Repeat handling is explicit. Review may skip unavailable tracks, and existing playlists cannot be overwritten.
 
 Sync, profiles, schedules and Shortcuts always remain additive. Advanced removal review starts unchecked and is host-only. Managed comparison checks previously shared likes or albums against both current libraries. Apple-side changes are manual. To mirror Apple favorites or albums to Spotify, first approve an Apple-to-Spotify addition run and then inspect extra Spotify saves against a fresh read. Undo lists saves from the most recent eligible Spotify run. The host checks every selected ID again, takes a snapshot and pauses schedules before sending a single request for up to 40 Spotify removals. A five-minute, single-use confirmation is bound to the paired browser. No audio or playlists are deleted. A future default merge can bring removed saves back. Provider delays may cause false differences. Inspect each item.
+
+## 1.0.0 · Two-way favorites, offline listening and local recap
+
+Choose Merge favorites & prepare downloads to preview the union of likes and favorites plus private offline playlists. Existing items stay. Scheduled and manual sync remain additive. In Library, the Mac host can request a playlist download from Music. Spotify and iPhone downloads use each app’s own controls.
+
+Also included are automatic pairing across observed playlist renames, optional owner-approved cover transfer to new Spotify playlists, a persistent list of unavailable items, cross-catalog checks, per-group progress estimates and a sample year in music. Import your personal streaming histories for a combined recap based on listening time.
+
+The automated checks use demo accounts, simulated providers and browser tests. Real-account transfers, native permissions and physical-device downloads still require verification. The Apple silicon DMG is ad-hoc signed without notarization. See the setup and testing guides.

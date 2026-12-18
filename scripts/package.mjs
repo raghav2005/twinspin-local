@@ -20,11 +20,20 @@ try {
     'README.md',
     'LICENSE',
     'CHANGELOG.md',
-    'docs/LOCAL.md','docs/GUIDE.md',
+    'docs/LOCAL.md',
+    'docs/GUIDE.md',
     'docs/ARCHITECTURE.md',
+    'docs/TESTING.md',
   ])
     cpSync(path, join(folder, path), { recursive: true })
-  const notices = ['qrcode.react','react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/manrope']
+  const notices = [
+    'qrcode.react',
+    'react',
+    'react-dom',
+    'scheduler',
+    'lucide-react',
+    '@fontsource-variable/manrope',
+  ]
     .map((name) => name + '\n\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
     .join('\n\n')
   writeFileSync(join(folder, 'THIRD_PARTY_LICENSES.txt'), notices)

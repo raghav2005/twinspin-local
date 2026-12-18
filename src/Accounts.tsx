@@ -98,7 +98,8 @@ export function Accounts({
   return (
     <Modal title="Accounts" close={busy ? () => {} : close}>
       <p className="muted">
-        Connect both services on the host computer. Changing accounts pauses live schedules.
+        Connect both services on the host computer. Changing accounts pauses live schedules and clears live
+        snapshots, match history and Shortcut keys. Export important backups first.
       </p>
       <p className="sub">
         {both
@@ -151,9 +152,9 @@ export function Accounts({
                 </p>
                 <CopyLine value={callback()} />
                 <p>
-                  Allow artist follow read and modify, library read and modify, private playlist read, and
-                  private and public playlist modify scopes. Copy the client ID. Keep your client secret
-                  private.
+                  Allow image upload for optional covers, artist follow read and modify, library read and
+                  modify, private playlist read, and private and public playlist modify scopes. Copy the
+                  client ID. Keep your client secret private.
                 </p>
               </details>
               <label>

@@ -62,21 +62,30 @@ try {
   const status = await request('status')
   assert.equal(status.schedule.enabled, false)
   assert.ok(!('credentials' in status))
+  await request('download', { demo: true, confirm: true }, 400)
+  await request('remove', { id: 'forged', chosen: [0], phrase: 'REMOVE 1' }, 400)
+  await request('qr', {}, 400)
   const config = { ...status.schedule, enabled: true, hours: 1, demo: true, mode: 'review' }
   await request('schedule', config)
   assert.equal((await request('run')).pending, 20)
   const shortcut = await request('shortcut')
   async function trigger(key) {
-    return (await fetch(origin + '/api/shortcut/run', {method:'POST', headers:{Authorization:'Bearer '+key},body:JSON.stringify({name:'Main'})})).status
+    return (
+      await fetch(origin + '/api/shortcut/run', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key },
+        body: JSON.stringify({ name: 'Main' }),
+      })
+    ).status
   }
-  assert.equal(await trigger('invalid'),401)
-  assert.equal(await trigger(shortcut.key),200)
-  await request('shortcut',{revoke:true})
-  assert.equal(await trigger(shortcut.key),401)
-  const inventory=await request('inventory',{demo:true})
-  assert.equal(inventory.apple.favorites.length,5)
-  assert.ok((await request('backups',{demo:true})).length)
-  assert.equal((await request('backups',{demo:false})).length,0)
+  assert.equal(await trigger('invalid'), 401)
+  assert.equal(await trigger(shortcut.key), 200)
+  await request('shortcut', { revoke: true })
+  assert.equal(await trigger(shortcut.key), 401)
+  const inventory = await request('inventory', { demo: true })
+  assert.equal(inventory.apple.favorites.length, 5)
+  assert.ok((await request('backups', { demo: true })).length)
+  assert.equal((await request('backups', { demo: false })).length, 0)
   const preview = await request('preview', { demo: true, options: config })
   assert.equal(preview.plan.changes.length, 20)
   assert.ok(!JSON.stringify(preview).includes('fingerprint'))

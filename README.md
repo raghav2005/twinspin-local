@@ -4,13 +4,19 @@
 
 Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs a local web interface and a background worker. Use a browser on the host, or pair an iPhone on your private network. Every installation uses its own provider credentials. No Twinspin cloud account, hosted dashboard or remote scheduler is required.
 
+## Merge every like and favorite
+
+Choose **Merge favorites & prepare downloads** on Sync. This previews a two-way union of Spotify Liked Songs and Apple Favorite Songs, plus a private offline playlist on each service. It leaves ordinary library songs and other playlists out of this shortcut. Review any uncertain recordings, then confirm the additions. Run it again after the apps finish updating to check for gaps.
+
+On a connected Mac, open **Library → Offline listening → Download in Music on this Mac**. Approve the device prompt if requested and check progress in Music. On iPhone or in Spotify Premium, open **Twinspin · Offline favorites** and choose Download in the native app. Each device has its own offline storage. See [Apple’s offline guide](https://support.apple.com/guide/iphone/add-music-and-listen-offline-iph0cff2d191/ios) and [Spotify’s offline guide](https://support.spotify.com/article/listen-offline/).
+
 ## Mac menu bar app
 
 Download the matching DMG from [Releases](https://github.com/raghav2005/twinspin-local/releases/latest). Drag Twinspin to Applications and open it, then choose Pair browser from the menu bar. The app includes Node and protects its separate local vault with Keychain. The build is ad-hoc signed and has no Apple notarization. macOS may block it. The portable ZIP or a build from source is also available.
 
-## Start in three steps
+## Portable ZIP or source checkout
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.9.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.0.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 
@@ -32,7 +38,7 @@ Choose **Schedule**, then choose the libraries, frequency, direction and categor
 
 | Policy | Behavior |
 | --- | --- |
-| Preview only, the default | Compare both libraries and record counts. Choose **Review current changes** for a fresh, selectable preview. |
+| Preview only, the default | Compare both libraries and save pending items to the local inbox. Choose **Review current changes** for a fresh, selectable preview. |
 | Auto-add exact matches | After explicit opt-in for real libraries, add unique matching recording or release identifiers. Leave ambiguous versions, partial albums and metadata-only matches for manual review. |
 
 Run hourly, every 3, 6 or 12 hours, daily or weekly. **Run now** uses the saved settings and restarts the interval. **Pause** stops future runs. Closing the browser leaves the worker running. Closing its terminal stops a foreground worker.
@@ -71,8 +77,8 @@ Open Library to compare collections, inspect duplicates, back up and preview a r
 
 ## Privacy and tests
 
-Only loopback is enabled by default. Internet access is needed for provider sign-in, searches and live syncs. Provider tokens, schedule, browser session hashes and the last 50 run summaries are stored locally. The data file uses AES-256-GCM with a key stored under the same OS account. Anyone able to read both files can recover the contents. Protect that account and its backups. The [local guide](docs/LOCAL.md#data-and-privacy) covers revocation and removal.
+Only loopback is enabled by default. Internet access is needed for provider sign-in, searches and live syncs. Provider tokens, profiles, schedules, browser session hashes, match history, up to eight snapshots and the last 50 detailed runs are stored locally. The portable edition uses AES-256-GCM with an adjacent key under the same OS account. Anyone able to read both files can recover the contents. Protect that account and its backups. The [local guide](docs/LOCAL.md#data-and-privacy) covers revocation and removal.
 
-Run `npm run verify` from source for tests, type checking, production builds and a disposable end-to-end demo. Run `npm run package` after building to create and test the release ZIP. GitHub Actions checks changes on Linux and macOS. A matching version tag publishes the ZIP and checksum to GitHub Releases. The workflow never receives music credentials or runs anyone’s sync. See [release instructions](docs/ARCHITECTURE.md#release-process).
+Run `npm run verify` from source for tests, type checking, production builds and a disposable end-to-end demo. Run `npm run package` after building to create and test the release ZIP. GitHub Actions checks changes on Linux and macOS. A matching version tag publishes a ZIP, Apple silicon DMG and checksums to GitHub Releases. See [test coverage and remaining device checks](docs/TESTING.md). The workflow never receives music credentials or runs anyone’s sync. See [release instructions](docs/ARCHITECTURE.md#release-process).
 
 The MIT license covers the project's code. Provider names and marks belong to their respective owners. Bundled dependency licenses are included in the release.

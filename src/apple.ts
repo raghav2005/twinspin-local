@@ -17,7 +17,7 @@ export function appleMedia(row: any): Media {
   return {
     id: id || row?.id || '',
     name: item.name || local.name || 'Unavailable track',
-    artist: row.type?.endsWith('artists')
+    artist: row?.type?.endsWith('artists')
       ? item.name
       : item.artistName || local.artistName || 'Unknown artist',
     added: local.dateAdded,
@@ -27,7 +27,7 @@ export function appleMedia(row: any): Media {
       item.trackCount,
     ),
     art: item.artwork?.url?.replace('{w}', '96').replace('{h}', '96'),
-    kind: row.type?.endsWith('artists') ? 'artist' : album ? 'album' : 'song',
+    kind: row?.type?.endsWith('artists') ? 'artist' : album ? 'album' : 'song',
     code: album ? item.upc : item.isrc,
     ms: item.durationInMillis,
     favorite: favorite(row),
@@ -58,6 +58,15 @@ export function appleProvider(api: Requester): Provider {
         signal,
       )
     ).map(appleMedia)
+  async function library(type: string, signal: AbortSignal) {
+    const root = '/v1/me/library/' + type + '?include=catalog'
+    try {
+      return await pages(api, root + '&extend=inFavorites&limit=100', 'data', signal)
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.includes('HTTP 400')) throw e
+      return pages(api, root + '&limit=100', 'data', signal)
+    }
+  }
   const known = new Map<string, Media>()
   const enrich = async (songs: Media[], signal: AbortSignal) => {
     const missing = [
@@ -82,22 +91,20 @@ export function appleProvider(api: Requester): Provider {
       const wantSongs = categories.includes('favorites') || categories.includes('songs')
       let favoriteMetadata = false
       if (wantSongs) {
-        const rows = await pages(api, '/v1/me/library/songs?include=catalog&limit=100', 'data', signal)
+        const rows = await library('songs', signal)
         lib.songs = rows.map(appleMedia)
         for (const song of lib.songs) if (song.code && !song.unavailable) known.set(song.id, song)
         lib.favorites = rows.filter(favorite).map(appleMedia)
         favoriteMetadata = rows.some((r) => typeof favorite(r) === 'boolean')
       }
       if (categories.includes('artists')) {
-        const rows = await pages(api, '/v1/me/library/artists?include=catalog&limit=100', 'data', signal)
+        const rows = await library('artists', signal)
         lib.artists = rows.filter(favorite).map(appleMedia)
         if (rows.length && !rows.some((r) => typeof favorite(r) === 'boolean'))
           lib.warnings.push('Apple artist favorite flags unavailable. Outbound artist sync skipped.')
       }
       if (categories.includes('albums') || categories.includes('favoriteAlbums')) {
-        lib.albums = (
-          await pages(api, '/v1/me/library/albums?include=catalog&limit=100', 'data', signal)
-        ).map(appleMedia)
+        lib.albums = (await library('albums', signal)).map(appleMedia)
       }
       lib.favoriteAlbums = lib.albums.filter((m) => m.favorite)
       if (
@@ -122,6 +129,7 @@ export function appleProvider(api: Requester): Provider {
               id: list.id,
               name: a.name,
               description: a.description?.standard ?? a.description?.short,
+              cover: a.artwork?.url,
               public: a.isPublic !== false,
               readOnly,
               tracks: readOnly ? [] : await enrich(await tracks(list.id, signal), signal),

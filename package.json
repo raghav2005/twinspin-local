@@ -1,6 +1,6 @@
 {
   "name": "twinspin-local",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build && vite build --ssr server/cli.ts --outDir runtime",
-    "verify": "npm test && npm run build && node scripts/smoke.mjs",
+    "verify": "npm test && npm run build && node scripts/smoke.mjs && node scripts/desktop-smoke.mjs",
     "package": "node scripts/package.mjs",
     "mac": "bash scripts/mac.sh",
     "apple-token": "node scripts/apple-token.mjs",

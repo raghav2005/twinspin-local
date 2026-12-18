@@ -64,7 +64,6 @@ function start(desktopKey?: Buffer) {
     )
       throw Error('Use a private IPv4 address and an unprivileged HTTPS port in lan.json.')
     const url = 'https://' + ip + ':' + tlsPort
-    engine.lan = url
     const lan = createTLS(
       { cert: readFileSync(cert), key: readFileSync(key) },
       handler(engine, vault, webRoot, url, origin),
@@ -72,7 +71,10 @@ function start(desktopKey?: Buffer) {
     lan.on('error', () =>
       console.error('Could not start the optional private HTTPS listener. Check lan.json.'),
     )
-    lan.listen(tlsPort, ip, () => console.log('Private network: ' + url))
+    lan.listen(tlsPort, ip, () => {
+      engine.lan = url
+      console.log('Private network: ' + url)
+    })
   }
   server.listen(port, process.env.TWINSPIN_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () => {
     console.log('Twinspin Local: ' + origin + '/')

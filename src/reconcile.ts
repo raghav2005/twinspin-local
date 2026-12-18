@@ -11,6 +11,7 @@ import {
   type Target,
 } from './sync'
 export type Journal = {
+  pairs?: Record<string, string>
   seen: Record<string, boolean>
   cache: Record<string, { until: number; items: Media[] }>
 }
@@ -44,6 +45,10 @@ export async function verifyWrites(pair: Pair, plan: Plan, selected: Selection, 
           ? []
           : lib[t.category === 'favoriteAlbums' ? 'albums' : t.category]
       if (!items.length && list) confirmed++
+      if (t.repeat && list) {
+        confirmed += items.filter((m, i) => list.tracks[i]?.id === m.id).length
+        continue
+      }
       const ids = new Set(rows.map((m) => m.id)),
         codes = new Set(rows.map(code).filter(Boolean))
       confirmed += items.filter((m) => ids.has(m.id) || codes.has(code(m))).length
