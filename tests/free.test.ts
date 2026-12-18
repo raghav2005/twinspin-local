@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { handler } from '../server/web'
+import { policyVersion } from '../src/spotifyAccess'
 import { Engine, exactOnly } from '../server/engine'
 import { blank, Vault, issueCode } from '../server/vault'
 import { connections } from '../server/providers'
@@ -265,15 +266,24 @@ test('a simulated invited PKCE login stores only the session and Free choice, an
   }
   let exchanges = 0
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === 'https://api.spotify.com/v1/me') return Response.json({ id: 'fixture' })
     assert.equal(url, 'https://accounts.spotify.com/api/token')
     const fields = init.body as URLSearchParams
-    assert.equal(fields.get('code_verifier'), 'a'.repeat(64))
+    assert.match(fields.get('code_verifier')!, /^[a-zA-Z0-9_-]{64}$/)
     assert.equal(fields.get('redirect_uri'), origin + '/')
     assert.equal(fields.has('client_secret'), false)
     exchanges++
     return Response.json({ access_token: 'test_access', refresh_token: 'test_refresh', expires_in: 3600 })
   })
-  const details = { code: 'fixture', client: 'b'.repeat(32), verifier: 'a'.repeat(64), free: true }
+  const config = {
+    client: 'b'.repeat(32),
+    method: 'advanced',
+    free: true,
+    transfer: true,
+    consent: policyVersion,
+  }
+  const start = await post('spotify-begin', config)
+  const details = { code: 'fixture', state: new URL(start.url).searchParams.get('state') }
   const connected = await post('spotify', details)
   assert.equal(connected.connected.spotify, true)
   assert.equal(connected.spotifyFree, true)

@@ -4,7 +4,8 @@ import { join, extname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { parseSpotifyFiles, importSummary } from '../src/free'
 import { version } from '../package.json'
-import { appleCredential, exchange } from './providers'
+import { appleCredential } from './providers'
+import { SpotifyLogin } from './spotify-login'
 import type { Engine } from './engine'
 import { issueCode, type Vault } from './vault'
 import type { Status } from '../src/contracts'
@@ -31,11 +32,13 @@ async function body(req: IncomingMessage) {
 }
 
 export function handler(engine: Engine, vault: Vault, root: string, origin: string, localOrigin = origin) {
+  const login = new SpotifyLogin(localOrigin)
   const host = new URL(origin).host
   const mobile = origin !== localOrigin
   let failures = 0,
     windowEnd = 0
   return async (req: IncomingMessage, res: ServerResponse) => {
+    login.expire()
     const respond = (status: number, value: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify(value, (key, v) => (key === 'fingerprint' ? undefined : v)))
@@ -111,6 +114,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         [
           '/api/qr',
           '/api/spotify',
+          '/api/spotify-begin',
           '/api/spotify-import',
           '/api/spotify-plan',
           '/api/apple',
@@ -127,15 +131,21 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         case '/api/status':
           break
         case '/api/signout':
+          if (!mobile) login.reset()
           vault.signOut(token)
           return respond(200, {})
         case '/api/revoke':
+          login.reset()
           vault.signOut(token, true)
           return respond(200, {})
+        case '/api/spotify-begin':
+          engine.assertIdle()
+          return respond(200, login.begin(token, state, input))
         case '/api/spotify-plan':
           engine.assertIdle()
           if (!state.credentials.spotify || typeof input.free !== 'boolean')
             throw Error('Connect Spotify first.')
+          login.reset()
           state.spotifyFree = input.free
           vault.save()
           break
@@ -145,22 +155,12 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
             if ((state.spotifyImport?.importedAt ?? null) !== input.previous)
               throw Error('Spotify changed. Check Accounts and try again.')
             state.spotifyImport = parseSpotifyFiles(input.files)
+            login.reset()
             state.spotifyFree = true
           })
           break
         case '/api/spotify':
-          await engine.account(async () => {
-            if (typeof input.code !== 'string' || !input.code || !/^[0-9a-f]{64}$/.test(input.verifier))
-              throw Error('Invalid Spotify authorization code.')
-            if (state.spotifyImport) throw Error('Disconnect the Spotify import before signing in.')
-            state.credentials.spotify = await exchange(input.client, {
-              grant_type: 'authorization_code',
-              code: input.code,
-              redirect_uri: localOrigin + '/',
-              code_verifier: input.verifier,
-            })
-            state.spotifyFree = input.free === true
-          })
+          await engine.account(() => login.finish(token, state, input), !!state.credentials.spotify)
           break
         case '/api/apple':
           await engine.account(async () => {
@@ -171,6 +171,8 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
           await engine.account(async () => {
             if (input.service === 'apple') delete state.credentials.apple
             else if (input.service === 'spotify') {
+              login.reset()
+              engine.forgetSpotify()
               delete state.credentials.spotify
               delete state.spotifyImport
               delete state.spotifyFree
@@ -263,6 +265,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         origin: localOrigin,
         connected: engine.connected,
         spotifyFree: state.spotifyFree,
+        spotifyAccess: login.info(state),
         spotifyImport: state.spotifyImport && importSummary(state.spotifyImport),
         history: state.history.map(({ details, undo, ...h }) => h),
         profiles: state.profiles || [],

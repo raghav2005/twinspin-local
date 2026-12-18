@@ -231,6 +231,12 @@ export function Schedule({
             <label key={c}>
               <input
                 type="checkbox"
+                disabled={
+                  !draft.demo &&
+                  c === 'artists' &&
+                  status.spotifyAccess?.features?.artists === false &&
+                  !draft.categories.includes(c)
+                }
                 checked={draft.categories.includes(c)}
                 onChange={(e) =>
                   change({
@@ -282,6 +288,7 @@ export function Schedule({
         profiles={status.profiles}
         free={!draft.demo && !!status.spotifyFree}
         imported={imported}
+        canUpload={draft.demo || status.spotifyAccess?.features?.covers !== false}
         refresh={refresh}
       />
       <div className="actions">

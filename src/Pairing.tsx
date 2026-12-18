@@ -1,3 +1,4 @@
+import { Legal } from './Legal'
 import { useState } from 'react'
 import { KeyRound, ShieldCheck } from 'lucide-react'
 import { pair } from './local'
@@ -67,6 +68,7 @@ export function Pairing({ ready, error }: { ready: () => Promise<void>; error: s
           </p>
         </form>
       </section>
+      <Legal />
       <div className="safety">
         <ShieldCheck size={17} />
         Your computer runs every sync.

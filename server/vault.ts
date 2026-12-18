@@ -19,7 +19,17 @@ import { join } from 'node:path'
 import { initialSchedule, type Run, type Schedule } from '../src/contracts'
 
 export type Credentials = {
-  spotify?: { client: string; access: string; refresh: string; expires: number }
+  spotify?: {
+    client: string
+    access: string
+    refresh: string
+    expires: number
+    method?: import('../src/spotifyAccess').LiveMethod
+    identity?: string
+    features?: import('../src/spotifyAccess').Features
+    authorizedAt?: number
+    consent?: string
+  }
   apple?: { developer: string; user: string; expires: number }
 }
 export type State = {
@@ -42,6 +52,32 @@ export type State = {
 }
 export function blank(): State {
   return { format: 1, credentials: {}, schedule: structuredClone(initialSchedule), history: [], sessions: [] }
+}
+
+// A Standard install persists only preferences, authorization, job state and counts.
+// Music and catalog-derived records used in a live review stay in worker memory.
+export function diskState(state: State): State {
+  if (state.credentials.spotify?.method !== 'standard') return state
+  const demoOnly = <T>(record?: Record<string, T>) => (record?.true ? { true: record.true } : undefined)
+  const counts = (h: Run): Run =>
+    h.demo
+      ? h
+      : {
+          ...h,
+          details: undefined,
+          undo: undefined,
+          error: h.error ? 'Review the last run and reconnect if needed.' : undefined,
+        }
+  return {
+    ...state,
+    history: state.history.map(counts),
+    writing: state.writing && counts(state.writing),
+    snapshots: state.snapshots?.filter((s) => s.demo),
+    missing: demoOnly(state.missing),
+    memory: demoOnly(state.memory),
+    journals: demoOnly(state.journals),
+    inbox: state.inbox?.map((q) => (q.schedule.demo ? q : { ...q, items: [] })),
+  }
 }
 
 function atomic(file: string, data: string | Buffer) {
@@ -89,7 +125,7 @@ export class Vault {
   save() {
     const iv = randomBytes(12),
       cipher = createCipheriv('aes-256-gcm', this.key, iv)
-    const bytes = Buffer.concat([cipher.update(JSON.stringify(this.state)), cipher.final()])
+    const bytes = Buffer.concat([cipher.update(JSON.stringify(diskState(this.state))), cipher.final()])
     atomic(this.file, Buffer.concat([iv, cipher.getAuthTag(), bytes]))
   }
   pair(code: string, now = Date.now()) {

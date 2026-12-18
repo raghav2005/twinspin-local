@@ -1,3 +1,5 @@
+import { SpotifyLogin } from '../server/spotify-login.ts'
+import { blank } from '../server/vault.ts'
 import { parseSpotifyFiles, fileProvider } from '../src/free.ts'
 import { demoPair } from '../src/demo.ts'
 import { scan, defaultOptions } from '../src/sync.ts'
@@ -55,6 +57,42 @@ try {
       assert.equal(await p.getByPlaceholder('32-character Spotify client ID').count(), 0)
       await check('plan')
       await btn('Yes, Premium').click()
+      const standardButton = p.getByRole('button', { name: /Standard sign-in/ })
+      if (await standardButton.isEnabled()) await p.getByRole('button', { name: /Advanced sign-in/ }).click()
+      else assert.equal(await standardButton.isDisabled(), true)
+      await p.getByPlaceholder('32-character Spotify client ID').fill('b'.repeat(32))
+      assert.equal(await btn('Connect Spotify').isDisabled(), true)
+      await p.getByText('Privacy notice', { exact: true }).click()
+      await p.getByText('Twinspin Local privacy notice', { exact: true }).waitFor()
+      await p.getByText('Privacy notice', { exact: true }).click()
+      await p.getByText('User terms', { exact: true }).click()
+      await p.getByText('Twinspin Local user terms', { exact: true }).waitFor()
+      await p.getByText('User terms', { exact: true }).click()
+      await p.getByLabel(/I agree to the user terms/).check()
+      assert.equal(await btn('Connect Spotify').isDisabled(), true)
+      await p.getByLabel(/I authorize Twinspin/).check()
+      assert.equal(await btn('Connect Spotify').isEnabled(), true)
+      await check('consent')
+      // Intercept the provider navigation locally. Never submit credentials or contact Spotify.
+      let challenge
+      await p.route('https://accounts.spotify.com/**', async (route) => {
+        const params = new URL(route.request().url()).searchParams
+        challenge = params.get('code_challenge')
+        const destination = params.get('redirect_uri') + '?error=access_denied&state=' + params.get('state')
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html',
+          body: '<a href="' + destination + '">Cancel test authorization</a>',
+        })
+      })
+      await btn('Connect Spotify').click()
+      await p.getByText('Cancel test authorization').click()
+      await p.getByText(/Spotify sign-in was cancelled/).waitFor()
+      assert.ok(challenge)
+      assert.equal(new URL(p.url()).search, '')
+      await btn('Close').click()
+      await btn('Connect accounts').click()
+      await p.getByRole('button', { name: /Advanced sign-in/ }).click()
       await p.getByPlaceholder('32-character Spotify client ID').waitFor()
       await btn('No, Spotify Free').click()
       assert.equal(await p.getByPlaceholder('32-character Spotify client ID').count(), 0)
@@ -214,6 +252,43 @@ try {
           if (a.playState === 'running' && a.effect?.getTiming().iterations === 1) a.finish()
       })
       await check('dark')
+      // Exercise the future Standard UX with a synthetic operator. The shipped build has no shared client.
+      const simulated = new SpotifyLogin(new URL(p.url()).origin, {
+        approved: true,
+        clientId: 'z'.repeat(32),
+        operator: 'Demo Organization',
+        contact: 'demo@example.test',
+      })
+      const state = blank()
+      await p.route('**/api/status', async (route) => {
+        const body = await (await route.fetch()).json()
+        body.spotifyAccess = simulated.info(state)
+        await route.fulfill({ json: body })
+      })
+      let submitted
+      await p.route('**/api/spotify-begin', async (route) => {
+        submitted = route.request().postDataJSON()
+        await route.fulfill({ json: simulated.begin('test', state, submitted) })
+      })
+      await p.route('**/api/spotify', async (route) => {
+        await route.fulfill({ status: 400, json: { error: 'Cancelled simulated Standard login' } })
+      })
+      await p.reload()
+      await btn('Connect accounts').click()
+      await btn('No, Spotify Free').click()
+      await p.getByText(/Operated by Demo Organization/).waitFor()
+      assert.equal(await p.getByPlaceholder('32-character Spotify client ID').count(), 0)
+      await p.getByLabel(/Read and follow artists/).check()
+      await p.getByLabel(/I agree to the user terms/).check()
+      await p.getByLabel(/I authorize Twinspin/).check()
+      await btn('Sign in with Spotify').click()
+      await p.getByText('Cancel test authorization').click()
+      await p.getByText('Cancelled simulated Standard login').waitFor()
+      assert.equal(submitted.method, 'standard')
+      assert.equal(submitted.free, true)
+      assert.equal(submitted.artists, true)
+      assert.equal(submitted.covers, false)
+      assert.ok(!('client' in submitted))
       assert.deepEqual(errors, [])
       await p.close()
       console.log(

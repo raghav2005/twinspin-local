@@ -1,47 +1,27 @@
 import { call } from './local'
-const stateKey = 'ts.pkce'
-const random = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('')
+import { version } from '../package.json'
+import { policyVersion, type LiveMethod, type Features } from './spotifyAccess'
 export const callback = () => location.origin + '/'
-export async function connectSpotify(client: string, free = false) {
-  if (!/^[a-zA-Z0-9]{32}$/.test(client))
-    throw Error('Enter the 32-character Spotify client ID from your app settings.')
-  const verifier = random(),
-    state = random()
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
-  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-  sessionStorage.setItem(stateKey, JSON.stringify({ client, free, state, verifier, started: Date.now() }))
-  localStorage.setItem('ts.client', client)
-  const params = new URLSearchParams({
-    client_id: client,
-    response_type: 'code',
-    redirect_uri: callback(),
-    state,
-    code_challenge_method: 'S256',
-    code_challenge: challenge,
-    scope:
-      'ugc-image-upload user-follow-read user-follow-modify user-library-read user-library-modify playlist-read-private playlist-modify-private playlist-modify-public',
+export async function connectSpotify(
+  input: { method: LiveMethod; client?: string; free: boolean; renew?: boolean } & Features,
+) {
+  const { url } = await call<{ url: string }>('spotify-begin', {
+    ...input,
+    consent: policyVersion,
+    transfer: true,
   })
-  location.assign('https://accounts.spotify.com/authorize?' + params)
+  const target = new URL(url)
+  if (target.origin !== 'https://accounts.spotify.com' || target.pathname !== '/authorize')
+    throw Error('Unexpected Spotify sign-in address.')
+  if (input.client && input.method === 'advanced') localStorage.setItem('ts.client', input.client)
+  location.assign(url)
 }
 export async function finishSpotify() {
   const p = new URLSearchParams(location.search)
   if (!p.has('code') && !p.has('error')) return false
   history.replaceState({}, '', location.pathname)
-  const saved = JSON.parse(sessionStorage.getItem(stateKey) || 'null')
-  sessionStorage.removeItem(stateKey)
-  if (!saved || !saved.state || p.get('state') !== saved.state || Date.now() - saved.started > 600000)
-    throw Error('This sign-in could not be verified. Start again in this same Safari window.')
-  if (!p.get('code') || p.has('error')) throw Error('Spotify sign-in was cancelled. You can try again.')
-  await call('spotify', {
-    client: saved.client,
-    code: p.get('code'),
-    verifier: saved.verifier,
-    free: saved.free === true,
-  })
+  sessionStorage.removeItem('ts.pkce')
+  await call('spotify', { state: p.get('state'), code: p.has('error') ? null : p.get('code') })
   return true
 }
 
@@ -98,7 +78,7 @@ export async function prepareApple(developer: string) {
     await loading
   }
   if (currentToken !== developer) {
-    await window.MusicKit!.configure({ developerToken: developer, app: { name: 'Twinspin', build: '1.0.0' } })
+    await window.MusicKit!.configure({ developerToken: developer, app: { name: 'Twinspin', build: version } })
     currentToken = developer
   }
 }
@@ -116,6 +96,6 @@ export async function disconnect(s: 'apple' | 'spotify') {
     await window.MusicKit.getInstance().unauthorize()
   } else if (s === 'spotify') {
     localStorage.removeItem('ts.client')
-    sessionStorage.removeItem(stateKey)
+    sessionStorage.removeItem('ts.pkce')
   }
 }

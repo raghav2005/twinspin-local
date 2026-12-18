@@ -15,6 +15,15 @@ The Free tests use synthetic Account Data, including multi-part playlists, repea
 
 The browser suite exercises Premium and Free onboarding, pairing, the offline preview, saved profiles, review and confirmation, scheduling, history, backups, combined listening exports, playlist composition, removal controls starting off and appearance changes. The large-library fixture starts with 2,000 favorites per service and 1,000 shared. It requires 3,000 distinct IDs on each side and zero remaining proposals on another scan. The Music download script is compiled on macOS. The tests substitute the download response and never request real audio.
 
+## v1.2.0 sign-in and distribution checks
+
+- `npm run spotify:check` validates the release configuration and prints the callback and permissions. In v1.2.0, `npm run spotify:check -- --ready` must exit nonzero because Standard has no approved client. This is a negative test. The inspector makes no network calls.
+- `tests/business.test.ts` injects a fictional operator only into test instances. It checks Free and Premium client selection, optional scopes, S256 verification, session binding, cancellation, expiry, replay rejection, denied authorization and same-account renewal. The vault test reopens the encrypted file and verifies the absence of Standard review data. It advances the clock to test expiry and checks local data cleanup.
+- `tests/free.test.ts` exercises an Advanced login against a temporary worker with simulated provider responses. `tests/final.test.ts` checks that a paired phone cannot initiate a sign-in. HTTP smoke tests check the app and ZIP callback, disabled Standard gate, missing consent and cancellation. No provider session is created.
+- The browser suite verifies unchecked consent, visible notices, Advanced cancellation through an intercepted navigation, file comparison and an enabled Standard interface simulated entirely in the test browser. It checks both desktop and phone widths in Chrome and WebKit. Run `npm run build` before browser tests. These tests do not exercise consent with real Spotify credentials.
+- `npm run spotify:evidence` uses a temporary application directory, Chrome and Playwright’s video encoder. Install the encoder with `npx playwright install ffmpeg` when needed. The script rejects nonlocal browser requests and records a synthetic walkthrough after pairing. Review the generated images, video and any displayed fields manually.
+- `npm run spotify:pack` checks that the allowlisted documents and evidence are present, detects absent relative document targets, rejects common secret patterns and verifies the extracted contents byte for byte. In the extracted folder run `shasum -a 256 -c SHA256SUMS`. The outer ZIP checksum is published next to the release. Never include applicant verification material.
+
 ## Optional real-device validation
 
 1. Review both provider dashboards, sign in locally and check that the visible account pair is the intended one. Keep schedules paused.

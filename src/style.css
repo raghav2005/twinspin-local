@@ -1950,3 +1950,84 @@ details p {
 .manual-actions details p {
   max-width: 72ch;
 }
+
+.account .source-picker {
+  grid-template-columns: 1fr;
+}
+.account .source-picker button {
+  padding: 10px 12px;
+}
+.account .source-picker button:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--muted) 5%, transparent);
+  border-style: dashed;
+}
+.account .source-picker button[aria-pressed='true']::after {
+  content: '✓';
+  margin-left: auto;
+}
+.access-link {
+  display: inline-block;
+  font-size: 0.86rem;
+  margin-top: 10px;
+}
+.live-access {
+  margin-top: 12px;
+}
+.live-access fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 14px 0 0;
+  padding: 5px 12px;
+}
+.live-access legend {
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 0 6px;
+}
+.account .live-access label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 12px 0;
+  line-height: 1.5;
+  font-weight: 570;
+}
+.account .live-access input[type='checkbox'] {
+  margin: 2px 0 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.notice-body {
+  max-height: 35vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.notice-body h3 {
+  margin: 12px 0 4px;
+  font-size: 0.96rem;
+}
+.notice-body p {
+  margin: 7px 0;
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+.notices {
+  text-align: left;
+  margin: 14px 0;
+}
+.notices details {
+  margin: 7px 0;
+}
+.pair-page .notices {
+  width: min(100%, 430px);
+}

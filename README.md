@@ -1,8 +1,23 @@
 # Twinspin Local
 
+[Privacy notice](PRIVACY.md) · [User terms](TERMS.md) · [Security](SECURITY.md) · [Spotify Business application](docs/spotify/README.md)
+
 [Download the latest release](https://github.com/raghav2005/twinspin-local/releases/latest) · [Setup & troubleshooting](docs/LOCAL.md) · [Architecture](docs/ARCHITECTURE.md) · [MIT license](LICENSE)
 
-Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs a local web interface and a background worker. Use a browser on the host, or pair an iPhone on your private network. Every installation uses its own provider credentials. No Twinspin cloud account, hosted dashboard or remote scheduler is required.
+Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs a local web interface and a background worker. Use a browser on the host, or pair an iPhone on your private network. Each installation holds its own tokens. No Twinspin cloud account, hosted dashboard or remote scheduler is required. Online access is still needed for live sign-in, searches and transfers.
+
+**v1.2.0 status** · Standard sign-in is implemented but disabled. Spotify has not approved a shared Twinspin client. Advanced sign-in and file import work today under the conditions below. The application pack is ready for an eligible organization to complete and submit.
+
+[Watch the demo](docs/spotify/evidence/demo.webm) · [See the eight review screens](docs/spotify/REVIEW.md#captured-evidence) · [Compare the connection methods](#choose-your-spotify-plan)
+
+![Twinspin’s local two-way library preview with sample data](docs/spotify/evidence/01-home.png)
+
+## Start in five minutes with sample data
+
+1. Read the [privacy notice](PRIVACY.md) and [user terms](TERMS.md). Choose the [Apple silicon app](#mac-menu-bar-app) or [portable build](#portable-zip-or-source-checkout). The separate Spotify review ZIP contains documentation and evidence only.
+2. Launch one worker and pair a browser on the same computer. Keep the one-time code private. The demo runs without Spotify or Apple credentials.
+3. Choose **Preview sync**. Look for the destination under each row. Review a few examples, then choose **Review demo sync → Run demo sync**. Only the sample libraries change.
+4. Open **Schedule** to try preview-only comparisons, **History** to inspect a run, and **Library** to compare, export or try the recap. When ready for real music, open **Connect accounts** on the host.
 
 ## Choose your Spotify plan
 
@@ -10,11 +25,18 @@ On the host, open **Connect accounts** and answer **Do you have Spotify Premium?
 
 | Spotify access | How to get started | What happens |
 | --- | --- | --- |
-| Premium | Choose **Yes, Premium** and connect your Personal app. | Live two-way sync, optional scheduled additions and offline playlists for both services. |
-| Free with an invitation | Choose **No, Spotify Free → Use an invited app**. Enter the public client ID of a trusted app that has added you, then authorize your own account. | Live sync and schedules work as above. Only Apple Music prepares offline music. |
-| Free without an invitation | Choose **No, Spotify Free → Import my data**. Select YourLibrary.json and the Playlist JSON files from [Spotify Account data](https://www.spotify.com/account/privacy/). | Review additions to Apple Music. Use the Spotify checklist or Spotify’s mobile import to finish the reverse direction. Scheduled comparisons are preview only. |
+| Standard, either plan | Available only in a future approved release. The user will sign in through Spotify without supplying their own client ID. | Intended to support live sync and scheduled additions, subject to Spotify’s approval. |
+| Premium | Choose **Yes, Premium → Advanced sign-in** and connect your Personal app. | Live two-way sync, optional scheduled additions and offline playlists for both services. |
+| Free with an invitation | Choose **No, Spotify Free → Advanced sign-in**. Enter the public client ID of a trusted app that has added you, then authorize your own account. | Live sync and schedules work as above. Only Apple Music prepares offline music. |
+| Free without an invitation, or anyone choosing files | Choose **No, Spotify Free → Import my data**. Select YourLibrary.json and the Playlist JSON files from [Spotify Account data](https://www.spotify.com/account/privacy/). | Review additions to Apple Music. Use the Spotify checklist or Spotify’s mobile import to finish the reverse direction. Scheduled comparisons are preview only. |
 
 [Spotify’s Personal app rules](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai) require Premium for the owner of the developer app. The file route needs no Spotify developer app or Spotify subscription payment. Read the [Free setup guide](docs/LOCAL.md#spotify-free-without-an-invitation) for refresh, privacy and coverage limits.
+
+### Live sign-in and renewal
+
+Read the permission summary and select the optional artist or image features you need. Agree to the user terms and authorize transfer of your metadata. Sign in on Spotify’s own page. The local worker exchanges the authorization code and checks access before saving a session. Connecting does not run a sync. A preview can send titles or recording IDs to the destination catalog. You decide whether to submit additions.
+
+For a connection made with v1.2.0, **Accounts → Renew Spotify access** checks the original account before replacing credentials and preserves your settings. The app warns when authorization approaches six months. Provider revocation can happen earlier. **Disconnect** clears live history, profiles, schedules, snapshots and match data. Save any exports you need before disconnecting. [Read the upgrade and recovery steps](docs/LOCAL.md#upgrading-to-120).
 
 ## Merge every like and favorite
 
@@ -28,7 +50,7 @@ Download the matching DMG from [Releases](https://github.com/raghav2005/twinspin
 
 ## Portable ZIP or source checkout
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.1.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v1.2.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 
@@ -92,5 +114,11 @@ Open Library to compare collections, inspect duplicates, back up and preview a r
 Only loopback is enabled by default. Internet access is needed for provider sign-in, searches and live syncs. Imported Spotify music metadata, provider tokens, profiles, schedules, browser session hashes, match history, up to eight snapshots and the last 50 detailed runs are stored locally. The portable edition uses AES-256-GCM with an adjacent key under the same OS account. Anyone able to read both files can recover the contents. Protect that account and its backups. The [local guide](docs/LOCAL.md#data-and-privacy) covers revocation and removal.
 
 Run `npm run verify` from source for tests, type checking, production builds and a disposable end-to-end demo. Run `npm run package` after building to create and test the release ZIP. GitHub Actions checks changes on Linux and macOS. A matching version tag publishes a ZIP, Apple silicon DMG and checksums to GitHub Releases. See [test coverage and remaining device checks](docs/TESTING.md). The workflow never receives music credentials or runs anyone’s sync. See [release instructions](docs/ARCHITECTURE.md#release-process).
+
+## For Spotify reviewers and maintainers
+
+The [Business application pack](docs/spotify/README.md) includes [draft answers](docs/spotify/APPLICATION.md), [permissions and endpoints](docs/spotify/PERMISSIONS.md), [applicant worksheet](docs/spotify/APPLICANT.md), [policy questions](docs/spotify/POLICY-REVIEW.md), [demo and test instructions](docs/spotify/REVIEW.md) and [activation steps](docs/spotify/ACTIVATION.md). The separate review ZIP is published alongside the binaries. Keep completed copies and business verification records outside Git.
+
+Run `npm run spotify:check` to inspect the release configuration. The command does not contact Spotify. Run `npm run spotify:pack` to build and verify the evidence archive. See [testing](docs/TESTING.md) for generating a fresh video and the [security guide](SECURITY.md) for reporting concerns.
 
 The MIT license covers the project's code. Provider names and marks belong to their respective owners. Bundled dependency licenses are included in the release.

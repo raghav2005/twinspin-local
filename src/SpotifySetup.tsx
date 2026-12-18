@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
-import { ExternalLink, FileJson, KeyRound, Check } from 'lucide-react'
+import { ExternalLink, FileJson, KeyRound, Check, CircleUserRound } from 'lucide-react'
+import { Legal } from './Legal'
+import type { LiveMethod } from './spotifyAccess'
 import { callback, connectSpotify } from './auth'
 import { call } from './local'
 import type { Status } from './contracts'
@@ -182,31 +184,41 @@ export function SpotifySetup({ status, busy, run, copyLine }: Props) {
     const saved = localStorage.getItem('ts.spotifyPlan')
     return saved === 'free' ? true : saved === 'premium' ? false : undefined
   })
-  const [invite, setInvite] = useState(localStorage.getItem('ts.spotifyPath') === 'invite')
+  const access = status.spotifyAccess
+  const standard = !!access?.standardAvailable
+  const defaultPath = (isFree?: boolean) => (standard ? 'standard' : isFree ? 'files' : 'advanced')
+  const [path, setPath] = useState<LiveMethod | 'files'>(() => defaultPath(choice))
   const free = connected ? status.spotifyFree : choice
   function select(value: boolean) {
     if (connected)
       void run(async () => {
         await call('spotify-plan', { free: value })
       })
-    if (value !== choice) setClient('')
+    if (value !== choice) {
+      setClient('')
+      setPath(defaultPath(value))
+    }
     setChoice(value)
     localStorage.setItem('ts.spotifyPlan', value ? 'free' : 'premium')
   }
   if (status.spotifyImport)
     return status.mobile ? (
-      <Counts data={status.spotifyImport} />
+      <>
+        <p>Imported Spotify copy</p>
+        <Counts data={status.spotifyImport} />
+      </>
     ) : (
       <ImportSpotify status={status} busy={busy} run={run} />
     )
   if (status.mobile)
-    return <p>{connected ? 'Connected on this computer' : 'Connect this service on your computer.'}</p>
+    return <p>{connected ? 'Connected on this computer' : 'Set up Spotify on your computer.'}</p>
+  const live = access?.method === 'standard' ? 'standard' : 'advanced'
   return (
     <>
       {connected && (
         <div className="connected">
           <Check size={16} />
-          Connected on this computer
+          {live === 'standard' ? 'Standard' : 'Advanced'} sign-in · Connected
         </div>
       )}
       <p className="plan-title" id="spotify-plan">
@@ -220,91 +232,182 @@ export function SpotifySetup({ status, busy, run, copyLine }: Props) {
           No, Spotify Free
         </button>
       </div>
-      {free && !connected && (
+      {connected && (
         <>
-          <div className="source-picker" role="group" aria-label="Get music from Spotify">
+          {free && <p>For offline music, use Apple Music.</p>}
+          {access?.authorizedAt && (
+            <p>
+              Authorized {new Date(access.authorizedAt).toLocaleDateString()}. Artist access{' '}
+              {access.features?.artists ? 'on' : 'off'} · Image uploads{' '}
+              {access.features?.covers ? 'on' : 'off'}.
+            </p>
+          )}
+          {access?.renewable ? (
+            <details>
+              <summary>Renew Spotify access</summary>
+              <p>
+                Use the same account to keep your schedules, profiles and history. Check paused schedules
+                after renewal. Disconnect first to change accounts or permissions.
+              </p>
+              <LiveForm status={status} method={live} free={!!free} busy={busy} run={run} renew />
+            </details>
+          ) : (
+            <p>To change access, disconnect and sign in again. Export important backups first.</p>
+          )}
+          <a
+            className="access-link"
+            href="https://www.spotify.com/account/apps/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Manage access at Spotify <ExternalLink size={13} />
+          </a>
+        </>
+      )}
+      {!connected && free !== undefined && (
+        <>
+          <div className="source-picker" role="group" aria-label="Spotify connection method">
             <button
-              aria-pressed={!invite}
-              onClick={() => {
-                setInvite(false)
-                localStorage.setItem('ts.spotifyPath', 'files')
-              }}
+              disabled={!standard || busy}
+              aria-pressed={path === 'standard'}
+              onClick={() => setPath('standard')}
             >
-              <FileJson size={18} />
+              <CircleUserRound size={18} />
               <span>
-                Import my data<small>No developer app needed</small>
+                Standard sign-in
+                <small>
+                  {standard
+                    ? 'Sign in with Spotify · No client ID needed'
+                    : 'Unavailable until Spotify approves Twinspin'}
+                </small>
               </span>
             </button>
-            <button
-              aria-pressed={invite}
-              onClick={() => {
-                setInvite(true)
-                localStorage.setItem('ts.spotifyPath', 'invite')
-              }}
-            >
+            <button disabled={busy} aria-pressed={path === 'advanced'} onClick={() => setPath('advanced')}>
               <KeyRound size={18} />
               <span>
-                Use an invited app<small>Live two-way sync</small>
+                Advanced sign-in<small>{free ? 'Use an invited app' : 'Use your own client ID'}</small>
+              </span>
+            </button>
+            <button disabled={busy} aria-pressed={path === 'files'} onClick={() => setPath('files')}>
+              <FileJson size={18} />
+              <span>
+                Import my data<small>Local files · Manual Spotify updates</small>
               </span>
             </button>
           </div>
-          {!invite && <ImportSpotify status={status} busy={busy} run={run} />}
-        </>
-      )}
-      {!connected && (free === false || (free && invite)) && (
-        <>
-          {free ? (
-            <>
-              <p>
-                Use a trusted Personal app whose Premium owner has invited your Spotify account. Ask the owner
-                to register this exact redirect URI and share the public client ID. Never share passwords or
-                client secrets.
-              </p>
-              {copyLine(callback())}
-              <p>
-                Sign in with your own Free account. Library sync and schedules work with authorized access.
-                Music downloads are available in Apple Music only.
-              </p>
-            </>
+          {path === 'files' ? (
+            <ImportSpotify status={status} busy={busy} run={run} />
           ) : (
-            <details>
-              <summary>Get a Spotify client ID</summary>
-              <p>
-                Create a Personal app in the{' '}
-                <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
-                  Spotify Dashboard <ExternalLink size={13} />
-                </a>{' '}
-                using your Premium account. Enable Web API, then register this exact redirect URI including
-                the final slash.
-              </p>
-              {copyLine(callback())}
-              <p>
-                Allow image upload for optional covers, artist follow read and modify, library read and
-                modify, private playlist read, and private and public playlist modify scopes. Copy the client
-                ID. Keep your client secret private.
-              </p>
-            </details>
+            <>
+              {path === 'advanced' && (
+                <>
+                  {free ? (
+                    <>
+                      <p>
+                        Use a trusted Personal app whose Premium owner has invited your Spotify account. Ask
+                        them to register this redirect URI. Sign in with your own account.
+                      </p>
+                      {copyLine(callback())}
+                    </>
+                  ) : (
+                    <details>
+                      <summary>Get a Spotify client ID</summary>
+                      <p>
+                        Create a Personal Web API app in the{' '}
+                        <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
+                          Spotify dashboard <ExternalLink size={13} />
+                        </a>{' '}
+                        with Premium. Register this exact redirect URI including the final slash.
+                      </p>
+                      {copyLine(callback())}
+                    </details>
+                  )}
+                  <label>
+                    Client ID
+                    <input
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={client}
+                      onChange={(e) => setClient(e.target.value.trim())}
+                      placeholder="32-character Spotify client ID"
+                    />
+                  </label>
+                  <p>Use the public client ID only. Never enter a secret or password here.</p>
+                </>
+              )}
+              <LiveForm
+                key={path + String(free)}
+                status={status}
+                method={path}
+                client={path === 'advanced' ? client : undefined}
+                free={free}
+                busy={busy}
+                run={run}
+              />
+            </>
           )}
-          <label>
-            Client ID
-            <input
-              autoComplete="off"
-              spellCheck={false}
-              value={client}
-              onChange={(e) => setClient(e.target.value.trim())}
-              placeholder="32-character Spotify client ID"
-            />
-          </label>
-          <button
-            className="dark"
-            disabled={busy || !client}
-            onClick={() => run(() => connectSpotify(client, free))}
-          >
-            Connect Spotify
-          </button>
         </>
       )}
-      {connected && free && <p>Live library sync is available. For offline music, use Apple Music.</p>}
     </>
+  )
+}
+
+function LiveForm({
+  status,
+  method,
+  client,
+  free,
+  busy,
+  run,
+  renew = false,
+}: Omit<Props, 'copyLine'> & { method: LiveMethod; client?: string; free: boolean; renew?: boolean }) {
+  const access = status.spotifyAccess
+  const [artists, setArtists] = useState(renew && !!access?.features?.artists)
+  const [covers, setCovers] = useState(renew && !!access?.features?.covers)
+  const [terms, setTerms] = useState(false)
+  const [transfer, setTransfer] = useState(false)
+  return (
+    <div className="live-access">
+      {method === 'standard' && (
+        <p>
+          Operated by {access?.operator} · {access?.contact}. Review data stays in memory. Export a backup
+          before closing the worker.
+        </p>
+      )}
+      <p>
+        Twinspin reads your saved music and playlists. It can save tracks and albums and edit your own public
+        and private playlists. Automatic additions require a separate opt-in. Disconnect in Accounts.
+      </p>
+      {!renew && (
+        <fieldset>
+          <legend>Optional access</legend>
+          <label>
+            <input type="checkbox" checked={artists} onChange={(e) => setArtists(e.target.checked)} /> Read
+            and follow artists
+          </label>
+          <label>
+            <input type="checkbox" checked={covers} onChange={(e) => setCovers(e.target.checked)} /> Upload
+            covers I have permission to use
+          </label>
+        </fieldset>
+      )}
+      <Legal />
+      <label>
+        <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /> I agree to the
+        user terms and have read the privacy notice.
+      </label>
+      <label>
+        <input type="checkbox" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} /> I
+        authorize Twinspin to match and transfer my music metadata between Spotify and Apple Music under the
+        rules I choose.
+      </label>
+      <button
+        className="dark"
+        disabled={busy || !terms || !transfer || (!renew && method === 'advanced' && !client)}
+        onClick={() => run(() => connectSpotify({ method, free, client, artists, covers, renew }))}
+      >
+        {renew ? 'Continue to Spotify' : method === 'standard' ? 'Sign in with Spotify' : 'Connect Spotify'}
+      </button>
+    </div>
   )
 }

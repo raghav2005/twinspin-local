@@ -7,3 +7,7 @@
 !tests/**
 !index.html
 !LICENSE
+
+!TERMS.md
+!PRIVACY.md
+!scripts/check-spotify.mjs

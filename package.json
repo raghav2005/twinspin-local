@@ -1,6 +1,6 @@
 {
   "name": "twinspin-local",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,10 @@
     "test:browser": "node --import tsx scripts/browser.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit",
-    "build": "npm run check && vite build && vite build --ssr server/cli.ts --outDir runtime",
+    "spotify:evidence": "node scripts/spotify-evidence.mjs",
+    "spotify:pack": "node scripts/spotify-pack.mjs",
+    "spotify:check": "node --import tsx scripts/check-spotify.mjs",
+    "build": "npm run check && npm run spotify:check && vite build && vite build --ssr server/cli.ts --outDir runtime",
     "verify": "npm test && npm run build && node scripts/smoke.mjs && node scripts/desktop-smoke.mjs",
     "package": "node scripts/package.mjs",
     "mac": "bash scripts/mac.sh",

@@ -1,3 +1,4 @@
+import { sharedDocs, reviewDocs } from './spotify-files.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, mkdtempSync } from 'node:fs'
@@ -13,18 +14,7 @@ const staging = mkdtempSync(join(tmpdir(), 'twinspin-release-'))
 try {
   const folder = join(staging, base)
   mkdirSync(folder)
-  for (const path of [
-    'dist',
-    'runtime/cli.js',
-    'scripts/apple-token.mjs',
-    'README.md',
-    'LICENSE',
-    'CHANGELOG.md',
-    'docs/LOCAL.md',
-    'docs/GUIDE.md',
-    'docs/ARCHITECTURE.md',
-    'docs/TESTING.md',
-  ])
+  for (const path of ['dist', 'runtime/cli.js', 'scripts/apple-token.mjs', ...sharedDocs, ...reviewDocs])
     cpSync(path, join(folder, path), { recursive: true })
   const notices = [
     'qrcode.react',

@@ -2,6 +2,17 @@
 
 [Back to the README](../README.md) · [Architecture and maintenance](ARCHITECTURE.md)
 
+Read the [privacy notice](../PRIVACY.md) and [user terms](../TERMS.md) before installing or signing in. These are available locally on the pairing and live sign-in screens. This release needs no hosted Twinspin service.
+
+## Upgrading to 1.2.0
+
+1. Export important backups. Pause live jobs, stop the foreground worker or quit the menu app. For a login service, follow [service management](#background-service). Use the same OS account and edition to retain the current vault.
+2. Verify the new download and replace the application files only. Keep the data folder and key. Switching from portable to the Mac app creates a separate vault. Start the worker and reload old browser tabs, including a paired iPhone.
+3. Existing OAuth credentials still work. Sign-ins created before 1.2.0 have no identity hash, so same-account renewal is unavailable until a new connection is made. A pending older sign-in cannot be completed after restarting the worker. Start it again in Accounts.
+4. For new connections, enable artist follows or image uploads only if you will use those features. Test a small manual preview before re-enabling schedules. A saved profile with a missing permission will need editing.
+5. To renew a new connection, open **Accounts → Renew Spotify access** on the computer. Read the terms, authorize the transfer and choose **Continue to Spotify**. Use the same account. The worker rejects another identity and preserves the prior session on failure. Existing jobs retain their state, so review paused jobs before resuming. If Spotify revoked access, renew or disconnect as appropriate.
+6. To change account, client or permission set, save important exports and choose **Disconnect**. Confirm only if you want to erase the local live history, profiles, schedules, snapshots, cached matches, inbox and Shortcut key. Music in both services and demo data stay in place. Remove the app at [Spotify account access](https://www.spotify.com/account/apps/) as well if you want to revoke the grant. Removing an imported source has the same local cleanup effect.
+
 ## Choose a local edition
 
 The Apple silicon DMG includes a menu bar launcher and Node. Open the disk image, drag Twinspin to Applications, launch it and choose **Pair browser** from the menu bar. macOS may block ad-hoc signed builds without notarization. You can use the portable release or build the source locally instead. The Mac app has its own data folder at `~/Library/Application Support/Twinspin Local/twinspin-local/`. Use this folder for the Mac app’s lan.json. Its encryption key is stored in the login Keychain. Quit the other edition before switching. Each edition requires its own account sign-in.
@@ -13,9 +24,9 @@ For Docker, use the source checkout and the [Compose instructions](GUIDE.md#060-
 Download the versioned application ZIP and its adjacent checksum from [GitHub Releases](https://github.com/raghav2005/twinspin-local/releases). On macOS, verify both files from their download folder before unpacking.
 
 ```sh
-shasum -a 256 -c twinspin-local-v1.1.0.zip.sha256
-unzip twinspin-local-v1.1.0.zip
-cd twinspin-local-v1.1.0
+shasum -a 256 -c twinspin-local-v1.2.0.zip.sha256
+unzip twinspin-local-v1.2.0.zip
+cd twinspin-local-v1.2.0
 npm start
 ```
 
@@ -31,6 +42,16 @@ Choose a Spotify source and authorize Apple Music in a browser on the host. The 
 
 Open **Connect accounts** on the computer and answer **Do you have Spotify Premium?** The choice adjusts setup and offline guidance. Spotify decides which operations your authorization allows. Existing connections keep working. You can change a connected account’s plan under Accounts. To change between a file and a live connection, export important backups first and choose **Remove import** or **Disconnect**.
 
+### Standard sign-in
+
+This option is intentionally unavailable in the public 1.2.0 release. A Spotify Business approval and a new build are required. There is no invitation-free live connection in this version. If an approved release becomes available, verify the operator and contact shown in Accounts, then choose Standard and follow the live authorization steps. Standard is intended to store only the operational records needed for scheduling and to keep detailed reviews in worker memory. Export any needed snapshot promptly.
+
+### Authorize a live connection
+
+With Advanced, use a public client ID that you are authorized to use. Check **Read and follow artists** if you intend to transfer artist follows. Check **Upload covers** only if you need custom images and have the rights. You must separately request cover copying under Profiles & sync rules. Library and playlist access includes edits to existing public playlists. Inspect the permissions on Spotify’s consent page.
+
+Read the two local notices, agree to the user terms and authorize metadata transfers. Continue to Spotify in this browser. Twinspin checks actual API access before showing Connected. The token exchange takes place only on the host. No client secret is required. Granting access does not enable automatic writes.
+
 ### Spotify Free without an invitation
 
 1. Choose **No, Spotify Free → Import my data**. Request **Account data** in [Spotify privacy settings](https://www.spotify.com/account/privacy/). Spotify prepares the package separately. See [what the download contains](https://support.spotify.com/article/understanding-your-data/).
@@ -43,13 +64,13 @@ Open **Connect accounts** on the computer and answer **Do you have Spotify Premi
 
 ### Spotify Free with an invitation
 
-Choose **No, Spotify Free → Use an invited app**. Under [Spotify’s Personal access rules](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai), the app owner needs Premium. A Free listener can authorize library access if invited. The owner must add your account in their app dashboard, enable the Web API and register the exact loopback URI below. Use their public client ID only with permission. Sign in using your own Spotify account. Never share passwords, access tokens or client secrets. Personal apps have a [small user limit](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers). If you lose access, disconnect and use the file route.
+Choose **No, Spotify Free → Advanced sign-in**. Under [Spotify’s Personal access rules](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai), the app owner needs Premium. A Free listener can authorize library access if invited. The owner must add your account in their app dashboard, enable the Web API and register the exact loopback URI below. Use their public client ID only with permission. Sign in using your own Spotify account. Never share passwords, access tokens or client secrets. Personal apps have a [small user limit](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers). If you lose access, disconnect and use the file route.
 
 ### Spotify Premium and live app configuration
 
-1. Choose **Yes, Premium** and create a Personal Web API app in the [Spotify Dashboard](https://developer.spotify.com/dashboard). For invited access, the app owner completes the registration and you complete the sign-in.
+1. Choose **Yes, Premium → Advanced sign-in** and create a Personal Web API app in the [Spotify Dashboard](https://developer.spotify.com/dashboard). For invited access, the app owner completes the registration and you complete the sign-in.
 2. Register `http://127.0.0.1:4783/` as the redirect URI. Include the final slash. Spotify's [redirect rules](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri) require an explicit loopback address. Use the exact URI shown under **Connect accounts** when using a different port.
-3. Allow `ugc-image-upload` for optional custom covers, `user-follow-read`, `user-follow-modify`, `user-library-read`, `user-library-modify`, `playlist-read-private`, `playlist-modify-private` and `playlist-modify-public` if prompted. Public write scope allows appending to your existing public lists.
+3. Allow `user-library-read`, `user-library-modify`, `playlist-read-private`, `playlist-modify-private` and `playlist-modify-public`. If selected, artists require `user-follow-read` and `user-follow-modify`. Custom covers require `ugc-image-upload`. Public write scope allows appending to your existing public lists.
 4. Paste the client ID into Twinspin and click **Connect Spotify**. Complete consent in the same browser. The service handles PKCE exchange and refresh. Keep your client secret private.
 
 ### Apple Music
@@ -110,6 +131,12 @@ Browser pairing lasts 30 days. A new pairing beyond ten sessions evicts the olde
 For a complete uninstall, pause, disconnect both services, sign out all browsers, remove the login service or stop the process, then delete the Twinspin data folder and downloaded app if no longer needed. This erases local history and credentials. It does not undo prior transfers.
 
 ## Troubleshooting
+
+- **Standard unavailable** is expected in v1.2.0. Choose Advanced if eligible or use files. A Spotify Premium subscription by itself does not activate Standard.
+- **Sign-in could not be verified** means the worker restarted, another login replaced the attempt, the initiating browser changed or ten minutes passed. Return to the paired host page and start again. Never paste an authorization URL or code into an issue.
+- **Spotify denied access** can mean a missing invitation, an inactive app owner subscription, revoked access or missing scope. Check the registration and consent screen, then try again. OAuth redirection alone does not prove API access.
+- **Different Spotify account** means renewal protected the existing library. Choose the original identity on Spotify’s page. To change users deliberately, export what you need and disconnect first.
+- **Artist or cover access missing** means the feature was not selected at sign-in. Remove the feature from the rules or reconnect with that permission after backing up live records.
 
 - **No matching preview** means the preview expired, another browser replaced it or a background write invalidated it. Run a fresh comparison. A preview lasts up to 30 minutes.
 - **A run stopped** means earlier batches may have succeeded. Wait for the providers to settle and check each destination. Authentication failures or uncertain writes pause the schedule. Reconnect if necessary and review before resuming.

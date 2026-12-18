@@ -10,6 +10,7 @@ export function Controls({
   value: o,
   free,
   imported,
+  canUpload,
   update,
   demo,
   profiles,
@@ -17,6 +18,7 @@ export function Controls({
 }: {
   free: boolean
   imported: boolean
+  canUpload: boolean
   value: Options
   update: (o: Options) => void
   demo: boolean
@@ -241,7 +243,7 @@ export function Controls({
         />{' '}
         Copy descriptions when creating playlists
       </label>
-      {!imported && (
+      {!imported && (canUpload || o.covers) && (
         <label>
           <input type="checkbox" checked={!!o.covers} onChange={(e) => patch({ covers: e.target.checked })} />{' '}
           Copy my Apple playlist covers to new Spotify playlists. I have rights to these images.

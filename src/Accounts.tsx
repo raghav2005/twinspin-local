@@ -121,9 +121,8 @@ export function Accounts({
                   run(async () => {
                     if (
                       s === 'spotify' &&
-                      status.spotifyImport &&
                       !window.confirm(
-                        'Remove this local Spotify copy and clear live snapshots and match history? Your music on both services will stay in place.',
+                        'Disconnect this Spotify source? This erases live history, profiles, schedules, snapshots, match data and the Shortcut key on this computer. Your music stays on both services.',
                       )
                     )
                       return

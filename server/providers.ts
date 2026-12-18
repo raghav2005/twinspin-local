@@ -1,3 +1,4 @@
+import spotifyRelease from './spotify-release.json'
 import { fileProvider } from '../src/free'
 import { appleProvider } from '../src/apple'
 import { spotifyProvider } from '../src/spotify'
@@ -8,6 +9,7 @@ import type { Credentials, Vault } from './vault'
 export async function exchange(
   client: string,
   fields: Record<string, string>,
+  required: string[] = [],
 ): Promise<NonNullable<Credentials['spotify']>> {
   if (!/^[a-zA-Z0-9]{32}$/.test(client)) throw Error('Check the Spotify client ID.')
   const response = await fetch('https://accounts.spotify.com/api/token', {
@@ -18,6 +20,8 @@ export async function exchange(
   })
   if (!response.ok) throw Error('Spotify authorization failed. Reconnect Spotify in Accounts.')
   const data = await response.json()
+  if (typeof data.scope === 'string' && required.some((scope) => !data.scope.split(' ').includes(scope)))
+    throw Error('Spotify authorization failed. Grant the requested permissions or choose fewer options.')
   const refresh = data.refresh_token || fields.refresh_token
   if (!data.access_token || !refresh || !Number.isFinite(data.expires_in))
     throw Error('Spotify did not issue a renewable session.')
@@ -29,11 +33,13 @@ export function connections(vault: Vault, origin: string): Pair {
   async function access() {
     const prior = vault.state.credentials.spotify
     if (!prior) throw Error('Connect Spotify in Accounts.')
+    if (prior.method === 'standard' && (!spotifyRelease.approved || prior.client !== spotifyRelease.clientId))
+      throw Error('Spotify authorization failed. Standard sign-in is unavailable in this build.')
     if (prior.expires > Date.now() + 60000) return prior.access
     refreshing ??= exchange(prior.client, { grant_type: 'refresh_token', refresh_token: prior.refresh })
       .then((updated) => {
         if (vault.state.credentials.spotify !== prior) throw Error('Spotify account changed. Scan again.')
-        vault.state.credentials.spotify = updated
+        vault.state.credentials.spotify = { ...prior, ...updated }
         vault.save()
         return updated.access
       })

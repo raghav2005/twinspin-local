@@ -35,7 +35,7 @@ jobs:
       - name: Exercise phone and desktop layouts in WebKit
         if: matrix.os == 'macos-latest'
         run: npx playwright install webkit && WEBKIT=1 npm run test:browser
-      - run: npm run package
+      - run: npm run package && npm run spotify:pack
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -71,7 +71,7 @@ jobs:
       - name: Check tag matches the package
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
-      - run: npm run build && npm run package && npm run mac
+      - run: npm run build && npm run package && npm run spotify:pack && npm run mac
       - name: Publish the verified app and checksum to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}

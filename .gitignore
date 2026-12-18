@@ -17,3 +17,9 @@ release/
 *.log
 *.tgz
 *.zip
+
+# Never commit private business application records
+.spotify-private/
+*.private.md
+*.private.json
+*.private.pdf

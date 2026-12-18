@@ -117,6 +117,9 @@ function App({
   const [screen, setScreen] = useState<Screen>('home')
   const [options, setOptions] = useState<Options>(defaultOptions)
   const [demo, setDemo] = useState(!active)
+  const available = layout.filter(
+    ([id]) => demo || id !== 'artists' || data.spotifyAccess?.features?.artists !== false,
+  )
   const imported = !demo && data.spotifyImport
   const free = !demo && !!data.spotifyFree
   const [accounts, setAccounts] = useState(callback)
@@ -341,6 +344,13 @@ function App({
                 </button>
               </div>
             )}
+            {!demo &&
+              data.spotifyAccess?.authorizedAt &&
+              Date.now() - data.spotifyAccess.authorizedAt >= 173 * 86400000 && (
+                <p className="alert">
+                  Spotify access may need renewal. Open Accounts to renew with the same Spotify account.
+                </p>
+              )}
             {data.expires && data.expires < Date.now() + 604800000 ? (
               <p className="alert">
                 Apple authorization expires {new Date(data.expires).toLocaleString()}. Reconnect in Accounts.
@@ -374,11 +384,12 @@ function App({
                   onClick={() =>
                     setOptions({
                       ...options,
-                      categories: options.categories.length === layout.length ? [] : layout.map((l) => l[0]),
+                      categories:
+                        options.categories.length === available.length ? [] : available.map((l) => l[0]),
                     })
                   }
                 >
-                  {options.categories.length === layout.length ? 'Deselect all' : 'Select all'}
+                  {options.categories.length === available.length ? 'Deselect all' : 'Select all'}
                 </button>
               </div>
               {layout.map(([id, Icon, desc]) => (
@@ -388,6 +399,12 @@ function App({
                   aria-checked={options.categories.includes(id)}
                   key={id}
                   className="scope-row"
+                  disabled={
+                    !demo &&
+                    id === 'artists' &&
+                    data.spotifyAccess?.features?.artists === false &&
+                    !options.categories.includes(id)
+                  }
                   onClick={() => toggle(id)}
                 >
                   <span className={'tile ' + id}>
@@ -395,7 +412,11 @@ function App({
                   </span>
                   <span className="details">
                     <strong>{categories[id]}</strong>
-                    <span className="sub">{desc}</span>
+                    <span className="sub">
+                      {!demo && id === 'artists' && data.spotifyAccess?.features?.artists === false
+                        ? 'Reconnect Spotify and allow artist access to enable this.'
+                        : desc}
+                    </span>
                   </span>
                   <span className="switch push" />
                 </button>
@@ -409,6 +430,7 @@ function App({
               profiles={data.profiles}
               free={free}
               imported={!!imported}
+              canUpload={demo || data.spotifyAccess?.features?.covers !== false}
               refresh={refresh}
             />
             <div className="actions">

@@ -24,9 +24,19 @@ Twinspin Local is a personal desktop service with a React UI. Each installation 
 - **Crash recovery.** Persist a write marker before the first request and update it after each successful batch. An interrupted write pauses the schedule on startup. An accepted request may still have reached a provider before the last local checkpoint. Inspect the destination before resuming.
 - **Privacy boundary.** The app assumes a trusted desktop OS account. Browser pairing protects the local UI from unauthenticated visitors. The portable edition uses authenticated encryption with an adjacent owner-only key so unattended startup is possible. A process under the same user can read both files. Keep credentials, pairing data, device state and TLS keys outside Git and CI.
 
+## Standard sign-in and approval boundary
+
+The release file `server/spotify-release.json` contains a disabled flag and empty public fields. The build checks the file against an exact field list. Standard uses the release client only. The UI cannot set the flag or substitute an ID. A configured ID is a public OAuth identifier and cannot prove that a particular binary is authentic. The operator must obtain distribution approval before including one. See the [activation runbook](spotify/ACTIVATION.md).
+
+The host generates a single pending sign-in, stores a hash of the paired session, verifier, client choice, plan and options in memory, and sends the browser to Spotify. Expiry, a new sign-in, cancellation, disconnect or worker restart invalidates the attempt. The verifier never appears in the authorization URL. Callback validation and token exchange happen inside the worker operation lock. A profile read verifies actual access. A one-way digest of the profile ID binds renewal to the same account. A valid renewal keeps profiles and schedules. It invalidates open approvals, so scan again after renewal.
+
+Five permissions support the core flows. Optional artist and cover permissions are independent. The worker enforces permission constraints for current features even when a saved profile supplies old rules. The browser shows authorization date and feature choices without receiving access tokens. The application pack lists the [scope-to-endpoint mapping](spotify/PERMISSIONS.md).
+
+A Standard session uses a filtered view of the state when the vault is written. Live snapshots, match caches, itemized history, undo IDs and pending item titles stay in memory. The worker expires review details on its periodic tick. Aggregate counts, credentials, preferences and routing configuration remain for scheduled operation. Advanced and file modes retain the local recoverability behavior described below. Spotify disconnect removes live records and jobs while preserving unrelated Apple credentials and demo records.
+
 ## Spotify access
 
-A host can provide one OAuth session or one imported library. A self-reported Free plan changes offline preparation but grants no authority. New PKCE requests carry this preference through the redirect. Token refresh leaves the preference intact. Legacy sessions keep their previous behavior until the user chooses a plan.
+A host can provide one OAuth session or one imported library. A self-reported Free plan changes offline preparation but grants no authority. The pending PKCE attempt retains the preference locally throughout the redirect. Token refresh leaves the preference intact. Legacy sessions keep their previous behavior until the user chooses a plan.
 
 The host-only import checks the previous import timestamp and validates the submitted files again before replacing the saved copy. The encrypted vault retains music metadata. Status reports counts, coverage and import time. The file provider has no token or network client. It cannot write, remove or query the Spotify catalog. Import changes use the account change boundary, so earlier approvals are invalidated and live jobs stop. File schedules run in review mode only.
 
@@ -47,7 +57,7 @@ For isolated tests, use a dedicated temporary parent directory with `TWINSPIN_HO
 ## Release process
 
 1. Update the version in `package.json` and `package-lock.json`, the download examples and `CHANGELOG.md`. Use a stable semantic version. Review the dependency lockfile.
-2. Run `npm ci`, `npm run verify` and `npm run package` on macOS or Linux with zip and unzip. The package script extracts the ZIP into a clean directory and exercises the bundled app without the source checkout's dependencies.
+2. Run `npm ci`, `npm run verify`, `npm run package` and `npm run spotify:pack` on macOS or Linux with zip and unzip. The package script extracts the ZIP into a clean directory and exercises the bundled app without the source checkout's dependencies.
 3. Push changes and wait for **Test and release** to pass on main. It runs against Node 22 and 24 on Ubuntu and Node 24 on macOS. Pull requests have read-only repository access. The [test guide](TESTING.md) covers Chrome, WebKit, Docker, native packaging and optional live checks.
-4. Tag the verified main commit using `git tag -a v1.1.0 -m "Twinspin Local v1.1.0"` with the new version substituted, then push that tag. The tag job repeats verification, checks the package version and attaches the built ZIP, Mac disk image and SHA-256 files to GitHub Releases.
+4. Tag the verified main commit using `git tag -a v1.2.0 -m "Twinspin Local v1.2.0"` with the new version substituted, then push that tag. The tag job repeats verification, checks the package version and attaches the application ZIP, separate review ZIP, Mac disk image and SHA-256 files to GitHub Releases.
 5. Verify the release assets and checksum. There is no app deployment, auto-update channel or npm registry publication. Users upgrade their local installation at their discretion.

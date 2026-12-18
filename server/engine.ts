@@ -19,7 +19,7 @@ import {
   type Plan,
   type Selection,
 } from '../src/sync'
-import { intervals, type Run, type Schedule } from '../src/contracts'
+import { initialSchedule, intervals, type Run, type Schedule } from '../src/contracts'
 import type { State } from './vault'
 
 export function readOptions(value: Options): Options {
@@ -99,6 +99,14 @@ export class Engine {
     if (typeof demo !== 'boolean' || (!demo && !(this.connected.apple && this.connected.spotify)))
       throw Error('Connect both accounts first.')
   }
+  private permissions(demo: boolean, o: Options) {
+    const f = !demo && this.state.credentials.spotify?.features
+    if (!f) return
+    if (o.categories.includes('artists') && !f.artists)
+      throw Error('Reconnect Spotify with artist access or turn off artists.')
+    if (o.covers && !f.covers)
+      throw Error('Reconnect Spotify with image upload access or turn off cover copying.')
+  }
   private record(entry: Run) {
     this.state.history = [entry, ...this.state.history].slice(0, 50)
     this.save()
@@ -109,12 +117,23 @@ export class Engine {
       s.next = null
     }
   }
-  async account(task: () => Promise<void>) {
+  forgetSpotify() {
+    this.state.history = this.state.history.filter((h) => h.demo)
+    this.state.profiles = this.state.profiles?.filter((p) => p.demo)
+    this.state.jobs = this.state.jobs?.filter((j) => j.demo)
+    if (!this.state.schedule.demo) this.state.schedule = structuredClone(initialSchedule)
+  }
+  async account(task: () => Promise<void>, renew = false) {
     this.assertIdle()
     this.busy = 'Updating accounts'
     try {
       await task()
       this.ticket = undefined
+      if (renew) {
+        this.preview = undefined
+        this.save()
+        return
+      }
       for (const h of this.state.history) if (!h.demo) delete h.undo
       delete this.state.memory
       delete this.state.missing
@@ -203,6 +222,7 @@ export class Engine {
     }
     const options = readOptions(input)
     this.assertMode(input.demo)
+    this.permissions(input.demo, options)
     if (!input.demo && this.state.spotifyImport && input.mode !== 'review')
       throw Error('Schedules using imported Spotify data are preview only.')
     if (
@@ -319,7 +339,9 @@ export class Engine {
     this.abort = ctrl
     try {
       const pair = this.providers(demo),
-        scope = Object.keys(categories) as Options['categories']
+        scope = Object.keys(categories).filter(
+          (c) => demo || c !== 'artists' || this.state.credentials.spotify?.features?.artists !== false,
+        ) as Options['categories']
       const [apple, spotify] = await Promise.all([
         pair.apple.read(scope, this.report, ctrl.signal),
         pair.spotify.read(scope, this.report, ctrl.signal),
@@ -448,6 +470,13 @@ export class Engine {
   async restore(demo: boolean, rows: Row[]) {
     this.assertIdle()
     this.assertMode(demo)
+    if (
+      !demo &&
+      this.state.credentials.spotify?.features?.artists === false &&
+      Array.isArray(rows) &&
+      rows.some((r) => r?.service === 'spotify' && r?.category === 'artists')
+    )
+      throw Error('Reconnect Spotify with artist access to restore follows.')
     this.busy = 'Validating backup against current catalogs'
     const ctrl = new AbortController()
     this.abort = ctrl
@@ -467,6 +496,7 @@ export class Engine {
     this.assertIdle()
     this.assertMode(demo)
     const clean = readOptions(options)
+    this.permissions(demo, clean)
     const pair = this.providers(demo)
     const ctrl = new AbortController()
     this.abort = ctrl
@@ -537,6 +567,22 @@ export class Engine {
       notify('Apple authorization expires soon. Reconnect in Accounts.')
     }
     if (this.preview && this.preview.until <= this.now()) this.preview = undefined
+    if (!this.busy && this.ticket && this.ticket.until <= now) this.ticket = undefined
+    if (!this.busy && this.state.credentials.spotify?.method === 'standard') {
+      const cutoff = now - 1800000
+      this.state.snapshots = this.state.snapshots?.filter((x) => x.demo || x.when > cutoff)
+      for (const h of this.state.history)
+        if (!h.demo && h.when <= cutoff) {
+          delete h.details
+          delete h.undo
+        }
+      for (const q of this.state.inbox || []) if (!q.schedule.demo && q.when <= cutoff) q.items = []
+      if (!this.state.snapshots?.some((x) => !x.demo)) {
+        if (this.state.journals) delete this.state.journals.false
+        if (this.state.memory) delete this.state.memory.false
+        if (this.state.missing) delete this.state.missing.false
+      }
+    }
     if (this.busy || !s) return
     return this.run('timer', s.name)
   }
@@ -545,6 +591,7 @@ export class Engine {
     const s = this.job(name)
     if (!s.enabled) throw Error('Enable a schedule first.')
     this.assertMode(s.demo)
+    this.permissions(s.demo, s)
     s.next = due(s, this.now())
     this.save()
     const entry = await this.perform(trigger, s, s.demo)
