@@ -27,3 +27,7 @@ On Schedule, change Save as to create a separate job, then enable it. A clock ti
 For Apple Shortcuts, create a key in Schedule on the host. In Get Contents of URL use POST to http://127.0.0.1:4783/api/shortcut/run with a JSON text field named name set to Main or another saved job. Set Authorization to Bearer followed by a space and the key. On iPhone use the private HTTPS listener in the setup guide. The key can trigger enabled jobs only. Revoke it in Schedule.
 
 For Docker, clone this tag and run `docker compose up -d --build` then `docker compose exec twinspin node runtime/cli.js pair`. Visit the usual local URL. The named volume holds private state. Bind only to loopback, or forward it via an SSH tunnel. Set TZ before starting for local time. Desktop notifications require a native Mac worker. Stop with `docker compose down` and keep the volume.
+
+## 0.6.1 · Container startup
+
+CI now waits for the container to accept requests before testing the landing page and pairing command.

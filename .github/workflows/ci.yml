@@ -40,7 +40,11 @@ jobs:
       - name: Build the local image and verify pairing
         run: |
           docker compose up -d --build
-          curl --retry 8 --retry-connrefused --fail http://127.0.0.1:4783/ | grep Twinspin
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4783/ > "$RUNNER_TEMP/home.html"; then break; fi
+            sleep 1
+          done
+          grep Twinspin "$RUNNER_TEMP/home.html" || { docker compose logs; exit 1; }
           docker compose exec -T twinspin node runtime/cli.js pair | grep -q "Pairing code"
           docker compose down -v
   release:
