@@ -1,3 +1,5 @@
+import { restore } from './restore'
+import type { Row, Snapshot } from '../src/archive'
 import { calendar, due, quiet, notify } from './calendar'
 import { journal, mark, verifyWrites } from '../src/reconcile'
 import { rules, matchKey, type Profile } from '../src/rules'
@@ -105,6 +107,7 @@ export class Engine {
       await task()
       delete this.state.memory
       delete this.state.journals
+      this.state.snapshots = this.state.snapshots?.filter((s) => s.demo)
       this.preview = undefined
       for (const s of this.jobs)
         if (!s.demo) {
@@ -219,6 +222,51 @@ export class Engine {
     book.cache = Object.fromEntries(Object.entries(book.cache).slice(-3000))
     return book
   }
+  private snapshot(demo: boolean, scope: Options['categories'], libs: Pick<Snapshot, 'apple' | 'spotify'>) {
+    const snap = { when: this.now(), demo, scope, ...libs }
+    this.state.snapshots = [snap, ...(this.state.snapshots || [])].slice(0, 8)
+    return snap
+  }
+  async inventory(demo: boolean) {
+    this.assertIdle()
+    this.assertMode(demo)
+    this.busy = 'Comparing collections'
+    const ctrl = new AbortController()
+    this.abort = ctrl
+    try {
+      const pair = this.providers(demo),
+        scope = Object.keys(categories) as Options['categories']
+      const [apple, spotify] = await Promise.all([
+        pair.apple.read(scope, this.report, ctrl.signal),
+        pair.spotify.read(scope, this.report, ctrl.signal),
+      ])
+      const snap = this.snapshot(demo, scope, { apple, spotify })
+      this.save()
+      return snap
+    } finally {
+      ctrl.abort()
+      this.busy = ''
+      this.abort = undefined
+    }
+  }
+  async restore(demo: boolean, rows: Row[]) {
+    this.assertIdle()
+    this.assertMode(demo)
+    this.busy = 'Validating backup against current catalogs'
+    const ctrl = new AbortController()
+    this.abort = ctrl
+    try {
+      const pair = this.providers(demo),
+        plan = await restore(pair, rows, ctrl.signal),
+        id = randomUUID()
+      this.preview = { id, plan, pair, demo, options: defaultOptions, until: this.now() + 1800000 }
+      return { id, plan }
+    } finally {
+      ctrl.abort()
+      this.busy = ''
+      this.abort = undefined
+    }
+  }
   async inspect(options: Options, demo: boolean) {
     this.assertIdle()
     this.assertMode(demo)
@@ -236,6 +284,7 @@ export class Engine {
         ctrl.signal,
         this.state.memory?.[String(demo)],
         this.journal(demo),
+        (libs) => this.snapshot(demo, clean.categories, libs),
       )
       this.save()
       const id = randomUUID()
@@ -336,6 +385,7 @@ export class Engine {
           ctrl.signal,
           this.state.memory?.[String(demo)],
           this.journal(demo),
+          (libs) => this.snapshot(demo, options.categories, libs),
         ))
       entry.warnings = plan.warnings.length
       const selected = chosen || (mode === 'exact' ? exactOnly(plan) : new Map<string, number>())
@@ -351,6 +401,18 @@ export class Engine {
           entry.warnings++
         }
       }
+      entry.details = plan.changes.map(
+        (c) =>
+          (selected.has(c.key) ? 'Selected' : c.status === 'skipped' ? 'Unavailable' : 'Pending') +
+          ' · ' +
+          c.source.name +
+          ' · ' +
+          c.source.artist +
+          ' → ' +
+          c.to +
+          ' / ' +
+          (c.target.listName || categories[c.target.category]),
+      )
       entry.pending = plan.changes.length
       if (selected.size) {
         // Consume outstanding plans before the first write, also across crashes.

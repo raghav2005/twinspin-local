@@ -1642,3 +1642,16 @@ details p {
 .grid-tools select,.grid-tools input:not([type=checkbox]){display:block;width:100%;margin-top:6px}
 .toolkit .secondary{min-height:38px;padding:8px 14px}
 .toolkit p,.toolkit label{overflow-wrap:anywhere}
+
+.scrollbox{max-height:380px;overflow:auto;overflow-wrap:anywhere}
+.music-row{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;overflow-wrap:anywhere}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:8px}
+.counts div{padding:14px 6px;border:1px solid var(--line);border-radius:14px}
+.counts strong{display:block;font-size:1.65rem}
+.year{background:linear-gradient(130deg,#332171,#734ee6 72%,#a94482);border-radius:18px;padding:22px;color:white}
+.year strong{display:block;font-size:clamp(1.7rem,5vw,3rem);letter-spacing:-.055em}
+.months{margin-top:20px;display:flex;gap:7px;align-items:end;text-align:center}
+.months>div{flex:1;font-size:.75rem}
+.months>div>div{background:#c4ffcc;border-radius:6px;margin-bottom:6px}
+@media(max-width:850px){nav svg{display:none}nav{gap:10px}}
+@media(max-width:560px){.counts{grid-template-columns:repeat(2,1fr)}.toolkit{padding:16px}nav button{font-size:.8rem}}

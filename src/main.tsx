@@ -25,6 +25,8 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import { Accounts, Modal, message } from './Accounts'
 import { Records, directions } from './Records'
+import { LibraryPage, RunDetails } from './Library'
+import type { Row } from './archive'
 import { Controls } from './Controls'
 import { Review } from './Review'
 import { finishSpotify } from './auth'
@@ -42,7 +44,7 @@ const layout = [
   ['favoriteAlbums', Disc3, 'Apple favorites to saved Spotify albums'],
   ['songs', Music2, 'Apple library songs and a separate Spotify playlist'],
 ] as const
-type Screen = 'home' | 'history' | 'schedule' | 'reading' | 'review' | 'writing' | 'result'
+type Screen = 'library' | 'home' | 'history' | 'schedule' | 'reading' | 'review' | 'writing' | 'result'
 function Root() {
   const [data, setData] = useState<Status | null>(null)
   const [issue, setIssue] = useState('')
@@ -164,7 +166,7 @@ function App({
     else set.add(c)
     setOptions({ ...options, categories: [...set] })
   }
-  async function preview(request: Options = options, sample = demo) {
+  async function preview(request: Options = options, sample = demo, rows?: Row[]) {
     if (!sample && !active) {
       openAccounts()
       return
@@ -174,7 +176,11 @@ function App({
     setScreen('reading')
     setError('')
     try {
-      const next = await call<{ id: string; plan: Plan }>('preview', { options: request, demo: sample })
+      const next = await call<{ id: string; plan: Plan }>(rows ? 'restore' : 'preview', {
+        options: request,
+        demo: sample,
+        rows,
+      })
       previewId.current = next.id
       setPlan(next.plan)
       setScreen('review')
@@ -216,7 +222,9 @@ function App({
           <nav>
             <button
               disabled={busy}
-              aria-current={screen !== 'history' && screen !== 'schedule' ? 'page' : undefined}
+              aria-current={
+                screen !== 'history' && screen !== 'schedule' && screen !== 'library' ? 'page' : undefined
+              }
               onClick={() => {
                 if (screen !== 'home') navigate('home')
               }}
@@ -239,6 +247,14 @@ function App({
             >
               <History size={18} />
               History
+            </button>
+            <button
+              disabled={busy}
+              aria-current={screen === 'library' ? 'page' : undefined}
+              onClick={() => navigate('library')}
+            >
+              <ListMusic size={17} />
+              Library
             </button>
           </nav>
           <div className="utilities">
@@ -263,6 +279,9 @@ function App({
         </div>
       </header>
       <main>
+        {screen === 'library' && (
+          <LibraryPage key={String(demo)} demo={demo} restore={(rows) => preview(options, demo, rows)} />
+        )}
         {screen === 'schedule' && (
           <Schedule status={data} demo={demo} refresh={refresh} options={options} inspect={preview} />
         )}
@@ -479,6 +498,7 @@ function App({
                           {h.confirmed < h.count ? ' · scan again after processing' : ''}
                         </span>
                       )}
+                      <RunDetails when={h.when} />
                       {h.error && <span className="reason review">{h.error}</span>}
                       {h.pending > 0 && (
                         <span className="sub">

@@ -6,7 +6,7 @@ Sync your own Apple Music and Spotify libraries from one computer. Twinspin runs
 
 ## Start in three steps
 
-1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.6.1.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
+1. Install [Node.js](https://nodejs.org/en/download) 22.12 or newer with npm. Download **twinspin-local-v0.7.0.zip** and its SHA-256 file from [Releases](https://github.com/raghav2005/twinspin-local/releases). The release ZIP includes the compiled app and has no additional npm runtime dependencies.
 2. Unzip the release. Open a terminal inside the extracted folder and run `npm start`.
 3. Visit [http://127.0.0.1:4783/](http://127.0.0.1:4783/) on the same computer. Enter the one-time pairing code from the terminal. Try **Preview sync** with the included demo libraries. Use `npm run pair` for another code.
 
@@ -60,6 +60,10 @@ See the [version guide](docs/GUIDE.md) for profiles, playlist rules and safety s
 Two-way sync is the default. Either service can also be the sole source. Twinspin only adds items. It never propagates deletions or reorders playlists. A two-way run can therefore restore something removed from one side. Review the first sync carefully, especially if two unrelated playlists share a name. Apple and Spotify can apply changes asynchronously.
 
 Twinspin transfers catalog metadata. Local audio files, podcasts, play counts, music videos and listening history stay outside the sync. Only use it for your own data and playlists. Check the [Spotify developer policy](https://developer.spotify.com/policy) and [Apple MusicKit guidance](https://developer.apple.com/musickit/).
+
+## Library and year in music
+
+Open Library to compare collections, inspect duplicates, back up and preview a restore. Combine your own unzipped Spotify streaming history and Apple Music play activity files under Your year in music. Recap files stay in browser memory. See [formats and calculations](docs/GUIDE.md).
 
 ## Privacy and tests
 

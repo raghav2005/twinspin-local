@@ -7,7 +7,8 @@ export function spotifyMedia(t: any): Media {
   return {
     id: t?.id || t?.uri || '',
     name: t?.name || 'Unavailable track',
-    artist: t?.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist',
+    artist:
+      t?.type === 'artist' ? t.name : t?.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist',
     format: format(t?.name || '', t?.album_type, t?.total_tracks),
     art: (t?.images || t?.album?.images)?.at(-1)?.url,
     kind: t?.type === 'artist' ? 'artist' : album ? 'album' : 'song',

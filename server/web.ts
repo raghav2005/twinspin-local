@@ -17,7 +17,7 @@ const mime: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
 }
-const maxBytes = 4 * 1024 * 1024
+const maxBytes = 32 * 1024 * 1024
 async function body(req: IncomingMessage) {
   let size = 0
   const chunks: Buffer[] = []
@@ -143,6 +143,24 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
             else throw Error('Unknown service.')
           })
           break
+        case '/api/inventory':
+          return respond(200, await engine.inventory(input.demo))
+        case '/api/backups':
+          return respond(
+            200,
+            (state.snapshots || [])
+              .filter((s) => s.demo === input.demo)
+              .map(({ when, scope }) => ({ when, scope })),
+          )
+        case '/api/backup':
+          return respond(
+            200,
+            (state.snapshots || []).find((s) => s.demo === input.demo && s.when === input.when) || null,
+          )
+        case '/api/restore':
+          return respond(200, await engine.restore(input.demo, input.rows))
+        case '/api/details':
+          return respond(200, state.history.find((h) => h.when === input.when)?.details || [])
         case '/api/profile':
           engine.profile(input, input.remove === true)
           break
@@ -184,7 +202,7 @@ export function handler(engine: Engine, vault: Vault, root: string, origin: stri
         version,
         origin: localOrigin,
         connected: engine.connected,
-        history: state.history,
+        history: state.history.map(({ details, ...h }) => h),
         profiles: state.profiles || [],
         busy: engine.busy,
         schedule: state.schedule,

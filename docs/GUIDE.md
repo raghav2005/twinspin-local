@@ -31,3 +31,9 @@ For Docker, clone this tag and run `docker compose up -d --build` then `docker c
 ## 0.6.1 · Container startup
 
 CI now waits for the container to accept requests before testing the landing page and pairing command.
+
+## 0.7.0 · Library backups and your year in music
+
+Library compares each collection, including two selected playlists. Overlap uses recording or release codes, falling back to normalized artist and title. Compare & back up takes an encrypted snapshot. Scans also capture their selected categories. The last eight snapshots share a local retention limit. Export to CSV or JSON before they rotate. Treat these files as private. Import Twinspin rows to preview missing items on the original services. Restore rechecks the catalog and only adds approved matches. Empty playlists, exact ordering and original timestamps are outside the row export. History lists selected and pending items. Check confirmed counts separately. Unavailable items remain visible for retry on the next scan.
+
+Your year in music combines personal exports entirely in browser memory. Request streaming history from Spotify’s account privacy page and Apple Music play activity from privacy.apple.com. Unzip first. Select multiple Spotify JSON and Apple CSV files if needed. The parser accepts Spotify extended and basic history and Apple rows containing Event Start Timestamp, Song Name or Track Description, and Play Duration Milliseconds. A normalized CSV can use timestamp,title,artist,album,ms. Only positive timed events with a title count. Duplicate rows on one service count once. Rankings use duration by UTC calendar year. This independent recap can differ from Wrapped and Replay. Download the summary as JSON or leave the page to discard the imported data.

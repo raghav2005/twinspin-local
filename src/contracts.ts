@@ -24,6 +24,7 @@ export const initialSchedule: Schedule = {
   next: null,
 }
 export type Run = {
+  details?: string[]
   job?: string
   confirmed?: number
   when: number

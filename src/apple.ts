@@ -17,7 +17,9 @@ export function appleMedia(row: any): Media {
   return {
     id: id || row?.id || '',
     name: item.name || local.name || 'Unavailable track',
-    artist: item.artistName || local.artistName || 'Unknown artist',
+    artist: row.type?.endsWith('artists')
+      ? item.name
+      : item.artistName || local.artistName || 'Unknown artist',
     added: local.dateAdded,
     format: format(
       item.name || '',
@@ -156,9 +158,15 @@ export function appleProvider(api: Requester): Provider {
     },
     async write(target, items, progress) {
       if (!target.listName) {
-        const endpoint = ['favorites', 'artists'].includes(target.category) ? 'favorites' : 'library'
+        const endpoint = ['favorites', 'artists', 'favoriteAlbums'].includes(target.category)
+          ? 'favorites'
+          : 'library'
         const type =
-          target.category === 'artists' ? 'artists' : target.category === 'albums' ? 'albums' : 'songs'
+          target.category === 'artists'
+            ? 'artists'
+            : ['albums', 'favoriteAlbums'].includes(target.category)
+              ? 'albums'
+              : 'songs'
         for (const batch of chunks(items, 25)) {
           await api(
             '/v1/me/' +

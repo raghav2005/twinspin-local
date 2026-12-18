@@ -167,6 +167,7 @@ export async function scan(
   signal: AbortSignal,
   memory: Memory = {},
   journal?: Journal,
+  capture?: (libs: Record<Service, Library>) => void,
 ) {
   const wanted = new Set(options.categories)
   const scope = [...wanted]
@@ -178,6 +179,7 @@ export async function scan(
     pair.spotify.read(scope, report, signal),
   ])
   const libraries = { apple, spotify }
+  capture?.(libraries)
   const warnings = [...apple.warnings, ...spotify.warnings]
   const changes: Change[] = []
   const cache = new Map<string, Media[]>()

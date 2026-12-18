@@ -23,6 +23,7 @@ export type Credentials = {
   apple?: { developer: string; user: string; expires: number }
 }
 export type State = {
+  snapshots?: import('../src/archive').Snapshot[]
   jobs?: Schedule[]
   inbox?: import('../src/contracts').Inbox[]
   shortcut?: string
